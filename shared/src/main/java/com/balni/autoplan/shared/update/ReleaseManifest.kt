@@ -1,0 +1,125 @@
+package com.balni.autoplan.shared.update
+
+import com.balni.autoplan.shared.parse.MiniJson
+import com.balni.autoplan.shared.parse.asList
+import com.balni.autoplan.shared.parse.asMap
+import com.balni.autoplan.shared.parse.num
+import com.balni.autoplan.shared.parse.str
+
+data class ReleaseAsset(
+    val name: String,
+    val size: Long = 0L,
+    val updatedAt: String = "",
+    val downloadUrl: String = ""
+)
+
+data class ReleaseInfo(
+    val tagName: String = "",
+    val versionCode: Int = 0,
+    val versionName: String = "",
+    val title: String = "",
+    val notes: String = "",
+    val publishedAt: String = "",
+    val assets: List<ReleaseAsset> = emptyList()
+) {
+    fun asset(name: String): ReleaseAsset? = assets.firstOrNull { it.name == name }
+
+    /**
+     * 폰·안경 APK 자산 이름은 버전마다 바뀐다 — `BalniAutoPlan-Phone-v1.0.apk`,
+     * `BalniAutoPlan-Glasses-v1.0.apk`. 그래서 정확한 이름 대신 접두사로 찾는다.
+     * (예전 고정 이름 `balni-autoplan-phone.apk` 도 함께 본다)
+     */
+    val phoneApk: ReleaseAsset?
+        get() = assets.firstOrNull { it.name.startsWith(PHONE_ASSET_PREFIX) && it.name.endsWith(APK_SUFFIX) }
+            ?: asset("balni-autoplan-phone.apk")
+
+    val glassesApk: ReleaseAsset?
+        get() = assets.firstOrNull { it.name.startsWith(GLASSES_ASSET_PREFIX) && it.name.endsWith(APK_SUFFIX) }
+            ?: asset("balni-autoplan-glasses.apk")
+
+    val sha256Asset: ReleaseAsset? get() = asset(SHA_ASSET)
+
+    fun displayVersion(): String = when {
+        versionName.isNotBlank() -> "v$versionName"
+        versionCode > 0 -> "v$versionCode"
+        tagName.isNotBlank() -> tagName
+        else -> "?"
+    }
+
+    companion object {
+        const val REPO_OWNER = "ssil247-boop"
+        const val REPO_NAME = "balni-autoplan"
+        const val RELEASE_TAG = "apk-latest"
+        const val PHONE_ASSET_PREFIX = "BalniAutoPlan-Phone-"
+        const val GLASSES_ASSET_PREFIX = "BalniAutoPlan-Glasses-"
+        const val APK_SUFFIX = ".apk"
+        const val SHA_ASSET = "sha256.txt"
+
+        /** v1.0 릴리스 자산 이름 (문서·검증용) */
+        const val PHONE_ASSET_V1_0 = "BalniAutoPlan-Phone-v1.0.apk"
+        const val GLASSES_ASSET_V1_0 = "BalniAutoPlan-Glasses-v1.0.apk"
+    }
+}
+
+/** GitHub API 응답(JSON)·`sha256.txt`·릴리스 노트를 순수 Kotlin 으로 파싱한다. */
+object ReleaseManifest {
+
+    private val VERSION_CODE_LINE = Regex("""VERSION_CODE\s*=\s*(\d+)""", RegexOption.IGNORE_CASE)
+    private val VERSION_NAME_LINE = Regex("""VERSION_NAME\s*=\s*([0-9]+(?:\.[0-9]+)*)""", RegexOption.IGNORE_CASE)
+
+    fun parseReleaseJson(json: String): ReleaseInfo? {
+        val map = runCatching { MiniJson.parseObject(json) }.getOrNull() ?: return null
+        if (!map.containsKey("assets") && !map.containsKey("tag_name")) return null
+        val body = map.str("body")
+        val assets = map["assets"].asList().mapNotNull { node ->
+            val m = node.asMap() ?: return@mapNotNull null
+            val name = m.str("name")
+            if (name.isBlank()) null else ReleaseAsset(
+                name = name,
+                size = m.num("size").toLong(),
+                updatedAt = m.str("updated_at"),
+                downloadUrl = m.str("browser_download_url")
+            )
+        }
+        return ReleaseInfo(
+            tagName = map.str("tag_name"),
+            versionCode = versionCodeOf(body),
+            versionName = versionNameOf(body),
+            title = map.str("name"),
+            notes = body,
+            publishedAt = map.str("published_at"),
+            assets = assets
+        )
+    }
+
+    fun versionCodeOf(notes: String): Int =
+        VERSION_CODE_LINE.find(notes)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
+
+    fun versionNameOf(notes: String): String =
+        VERSION_NAME_LINE.find(notes)?.groupValues?.getOrNull(1)?.trim().orEmpty()
+
+    /** `sha256sum` 형식(`<64자리 hex>  <파일명>`) — 주석·빈 줄·잘못된 줄은 버린다. */
+    fun parseSha256(text: String): Map<String, String> {
+        val out = LinkedHashMap<String, String>()
+        for (raw in text.lineSequence()) {
+            val line = raw.trim()
+            if (line.isEmpty() || line.startsWith("#")) continue
+            val parts = line.split(Regex("\\s+"), limit = 2)
+            if (parts.size < 2) continue
+            val hash = parts[0].lowercase()
+            if (hash.length != 64 || !hash.all { it in "0123456789abcdef" }) continue
+            val name = parts[1].trim().removePrefix("*").substringAfterLast('/')
+            if (name.isBlank()) continue
+            out[name] = hash
+        }
+        return out
+    }
+
+    fun sha256For(text: String, assetName: String): String? = parseSha256(text)[assetName]
+
+    fun sha256Matches(expected: String?, actual: String?): Boolean {
+        val e = expected?.trim()?.lowercase().orEmpty()
+        val a = actual?.trim()?.lowercase().orEmpty()
+        return e.length == 64 && e == a
+    }
+}
