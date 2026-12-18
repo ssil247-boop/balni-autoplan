@@ -55,8 +55,9 @@ object AutoPlanRuntime {
     var apkPushRunning: Boolean = false
         private set
 
+    /** 자동 펌업 판단이 도는 동안 중복 판단을 막는 깃발 (판단이 끝나면 내려간다) */
     @Volatile
-    private var lastAutoPushCheckAt = 0L
+    private var autoPushInFlight = false
 
     val context: Context get() = appContext ?: error("AutoPlanRuntime.init 이 먼저 불려야 한다")
 
@@ -314,28 +315,36 @@ object AutoPlanRuntime {
 
     // ── 안경 앱 무선 펌업 ─────────────────────────────────────────────
 
+    /**
+     * 안경이 연결되면(연결 직후 · hello · version_info) `연결 시 안경 자동 펌업`(기본 ON)에 따라
+     * 최신 릴리스의 안경 APK 를 스스로 무선 전송한다.
+     *  · v1.0 에 있던 60초 스로틀은 연결 직후 한 번 놓치면 version_info 가 와도 건너뛰는 일이 있어
+     *    v1.1 부터는 스로틀 없이 `apkPushRunning`·`autoPushInFlight`·`alreadyPushedVersionCode` 로만 막는다.
+     */
     fun maybeAutoPushGlasses(reason: String) {
-        if (apkPushRunning) return
+        if (apkPushRunning || autoPushInFlight) return
         if (!prefs.autoPushGlasses) return
         if (glassesLink.clientCount <= 0) return
-        val nowMs = System.currentTimeMillis()
-        if (nowMs - lastAutoPushCheckAt < 60_000L) return
-        lastAutoPushCheckAt = nowMs
+        autoPushInFlight = true
         executor.execute {
-            val release = updater.fetchReleaseBlocking() ?: return@execute
-            val should = UpdatePolicy.shouldPushGlasses(
-                glassesVersionCode = prefs.glassesVersionCode,
-                remoteVersionCode = release.versionCode,
-                autoPushEnabled = prefs.autoPushGlasses,
-                glassesConnected = glassesLink.clientCount > 0,
-                alreadyPushedVersionCode = prefs.lastPushedGlassesVersionCode
-            )
-            Log.i(
-                TAG,
-                "자동 펌업 판단($reason): 안경=${prefs.glassesVersionCode} 원격=${release.versionCode} " +
-                    "이미보냄=${prefs.lastPushedGlassesVersionCode} → $should"
-            )
-            if (should) mainHandler.post { startGlassesUpdate(manual = false) }
+            try {
+                val release = updater.fetchReleaseBlocking() ?: return@execute
+                val should = UpdatePolicy.shouldPushGlasses(
+                    glassesVersionCode = prefs.glassesVersionCode,
+                    remoteVersionCode = release.versionCode,
+                    autoPushEnabled = prefs.autoPushGlasses,
+                    glassesConnected = glassesLink.clientCount > 0,
+                    alreadyPushedVersionCode = prefs.lastPushedGlassesVersionCode
+                )
+                Log.i(
+                    TAG,
+                    "자동 펌업 판단($reason): 안경=${prefs.glassesVersionCode} 원격=${release.versionCode} " +
+                        "이미보냄=${prefs.lastPushedGlassesVersionCode} → $should"
+                )
+                if (should) mainHandler.post { if (!apkPushRunning) startGlassesUpdate(manual = false) }
+            } finally {
+                autoPushInFlight = false
+            }
         }
     }
 

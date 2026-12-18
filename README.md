@@ -7,13 +7,13 @@
 
 ---
 
-# Balni 오토플랜 (balni-autoplan) v1.0
+# Balni 오토플랜 (balni-autoplan) v1.1
 
 카카오톡·문자·공유 시트 알림에서 **키워드와 일정**을 찾아, 기기에 동기화된 캘린더(구글 캘린더·삼성/로컬 캘린더 등)에 **자동 등록**하고 **로키드 AI 글래스 480×640 HUD**로 알려 주는 안드로이드 앱입니다.
 **사용 제한 0 · 완전 무료** — 유료 구독·서버·비공식 크롤링이 없습니다. 일정 추출은 폰 안에서 도는 무료 한국어 파서(`KoreanScheduleParser`)가 기본이고, 원할 때만 본인의 **무료 Gemini API 키**를 넣어 모호한 문장을 보강합니다(실패하면 온디바이스 결과로 폴백).
 
-- 폰 APK: `BalniAutoPlan-Phone-v1.0.apk` (`com.balni.autoplan.phone`, versionCode 1, versionName 1.0)
-- 안경 APK: `BalniAutoPlan-Glasses-v1.0.apk` (`com.balni.autoplan.glasses`, versionCode 1, versionName 1.0)
+- 폰 APK: `BalniAutoPlan-Phone-v1.1.apk` (`com.balni.autoplan.phone`, versionCode 2, versionName 1.1)
+- 안경 APK: `BalniAutoPlan-Glasses-v1.1.apk` (`com.balni.autoplan.glasses`, versionCode 2, versionName 1.1)
 - 최신 테스트 빌드: Release [`apk-latest`](https://github.com/ssil247-boop/balni-autoplan/releases/tag/apk-latest)
 - 이 저장소는 기존 AutoPlan 앱 파일을 열거나 참조하지 않고 새로 만든 **clean-room 구현**입니다.
 
@@ -21,11 +21,11 @@
 
 | 폰 앱 | 로키드 안경 HUD (480×640) |
 | --- | --- |
-| ![폰 화면](screenshots/preview_phone_v1_0.png) | ![안경 HUD](screenshots/preview_glasses_v1_0.png) |
+| ![폰 화면](screenshots/preview_phone_v1_1.png) | ![안경 HUD](screenshots/preview_glasses_v1_1.png) |
 
-- **폰**: 안경 연결·권한 상태(`Glasses_7727`) · **키워드 알림 ON/OFF + 포함/제외 키워드(기본 `생일, 약속, 모임, 예약`)** · **감시할 앱 체크박스(카카오톡 · 문자 · 네이버 캘린더 · 네이버 · 전체 앱)** · **대상 캘린더 선택(CalendarContract ACCESS_LEVEL ≥ 500)** · 자동 등록/확인 후 등록 · 직접 입력·공유 시트 테스트 · 선택형 Gemini 무료 키 · **등록 내역(`[실행취소]` · `[캘린더 열기]`)** · 업데이트 확인·안경 자동 펌업
+- **폰**: **자동 감시 카드(상태 표시 + `[자동 감시 시작/중지]`)** · 안경 연결·권한 상태(`Glasses_7727`) · **키워드 알림 ON/OFF + 포함/제외 키워드(기본 `생일, 약속, 모임, 예약`)** · **감시할 앱 체크박스(카카오톡 · 문자 · 네이버 캘린더 · 네이버 · 전체 앱)** · **대상 캘린더 선택(CalendarContract ACCESS_LEVEL ≥ 500)** · 자동 등록/확인 후 등록 · 직접 입력·공유 시트 테스트 · 선택형 Gemini 무료 키 · **등록 내역(`[실행취소]` · `[캘린더 열기]`)** · 업데이트 확인·안경 자동 펌업 · 카드별 **`[설정 저장]`** · 하단 **`☕ 커피 한 잔 후원하기`**(카카오페이) · 새 버전 상단 배너
 - **안경**: ① 방금 등록된 일정(일시·제목·매칭 키워드·장소·캘린더) + 오늘 등록된 일정 목록, ② 키워드만 맞고 날짜·시간이 없는 **키워드 알림**, ③ 길게 눌러 상세, ④ 대기 화면. 검정 바탕에 `#00FF66` 단색, 상태줄 y=60(안경 OS 상단 바 회피), **글자 겹침 0건**
-- 이미지는 앱이 실제로 쓰는 `HudLayoutEngine` 좌표(JSON)로 `tools/render_preview.py` 가 그린 것입니다. 원본: `downloads/balni-autoplan/preview_phone_v1_0.png`, `preview_glasses_v1_0.png` (저장소에는 `screenshots/` 로 반영)
+- 이미지는 앱이 실제로 쓰는 `HudLayoutEngine` 좌표(JSON)로 `tools/render_preview.py` 가 그린 것입니다. 원본: `downloads/balni-autoplan/preview_phone_v1_1.png`, `preview_glasses_v1_1.png` (저장소에는 `screenshots/` 로 반영)
 
 ## 무엇을 하는 앱인가
 
@@ -115,23 +115,29 @@
 
 ### 7. 자동 업데이트 · 안경 무선 펌업
 - GitHub Release `apk-latest` 확인: `https://api.github.com/repos/ssil247-boop/balni-autoplan/releases/tags/apk-latest` → 본문의 `VERSION_CODE`/`VERSION_NAME`으로 버전 비교.
-- 자산 이름은 버전마다 바뀝니다 — `BalniAutoPlan-Phone-v1.0.apk`, `BalniAutoPlan-Glasses-v1.0.apk` (접두사 `BalniAutoPlan-Phone-` / `BalniAutoPlan-Glasses-` 로 찾음).
+- 자산 이름은 버전마다 바뀝니다 — `BalniAutoPlan-Phone-v1.1.apk`, `BalniAutoPlan-Glasses-v1.1.apk` (접두사 `BalniAutoPlan-Phone-` / `BalniAutoPlan-Glasses-` 로 찾고, 여러 버전이 함께 있으면 본문 `VERSION_NAME` 과 이름이 맞는 자산을 우선 선택).
+- **앱 실행 시 자동 확인 + 상단 배너 (v1.1)** — 앱을 열 때마다(`onResume`, 10분 캐시) 확인해 새 버전이 있으면 헤더 아래 배너 `⬆ 새 버전 v… 있음 · 지금 업데이트` → 누르면 원클릭 업데이트.
 - `sha256.txt` 와 내려받은 APK 해시가 같을 때만 설치합니다. `Accept-Encoding: identity`로 원본 바이트를 받습니다.
 - 폰: `업데이트 확인 · 자동 펌업` → 새 폰 APK 내려받아 설치 화면 열기.
-- 안경: 연결 시 `version_info`로 안경 앱 버전을 받아 자동 펌업(`연결 시 안경 자동 펌업`, 기본 켜짐) · 수동 `안경 자동 펌업`. 3,072바이트 조각 → Base64 → `apk_start`/`apk_chunk`/`apk_end`, 안경이 SHA-256 검증 후 `apk_result`로 응답하고 설치 화면을 엽니다.
+- 안경: 연결 시 `version_info`로 안경 앱 버전을 받아 자동 펌업(`연결 시 안경 자동 펌업`, 기본 켜짐) · 수동 `안경 자동 펌업`. v1.1 에서는 60초 스로틀을 없애 연결 직후 `hello`·`version_info` 가 연달아 와도 건너뛰지 않습니다. 3,072바이트 조각 → Base64 → `apk_start`/`apk_chunk`/`apk_end`, 안경이 SHA-256 검증 후 `apk_result`로 응답하고 설치 화면을 엽니다.
+
+### 8. 자동 감시 · 설정 저장 · 후원 (v1.1)
+- **자동 감시**: `Prefs.autoMonitorEnabled`(기본 `true`). 상단 상태 카드 맨 위의 `● 자동 감시: 켜짐/꺼짐` 표시와 `[자동 감시 시작]` / `[자동 감시 중지]` 버튼(`MonitorPolicy`). `AutoPlanNotificationListenerService` 는 켜져 있을 때만 알림을 처리합니다.
+- **`[설정 저장]`**: 키워드·감시할 앱·대상 캘린더·Gemini 키 카드 하단. 입력·선택을 고치면 `변경 사항이 있습니다 — [설정 저장]을 누르세요`, 누르면 저장 후 `"설정이 저장되었습니다"` 토스트 + `✓ 설정이 저장되었습니다` 상태 문구(`SettingsPolicy`).
+- **`☕ 커피 한 잔 후원하기`**: 하단 카드. 기본 카카오페이 송금 링크 `https://qr.kakaopay.com/281006011000037244641399`(내비·부동산 앱과 동일). 버튼 → `1,000원` / `2,000원` 선택 다이얼로그 → 고른 금액 기록 후 링크를 카카오페이 앱/브라우저로 실행. `후원 링크 변경`(버튼 길게 누르기도)으로 다른 링크·기본값 복원(`DonationPolicy`).
 
 ## 검증
 
-- 전체 단위·시뮬레이션 테스트 **108개 통과, 실패 0** — shared 99 · phone 4 · glasses 5
-  - `KoreanScheduleParserTest` 30 · `KeywordFilterTest` 8 · `DuplicateGuardTest` 7 · `CalendarMappingTest` 5 · `GeminiScheduleSupportTest` 5 · `ProtocolTest` 5 · `HudLayoutTest` 8 · `UpdateSystemTest` 7 · `StateCodecTest` 2 · `AppSourceFilterTest` 6 · `KeywordAlertTest` 6 · `EndToEndSimulationTest` 9 (안에 50회 무작위 스트레스 포함) · `PreviewExportTest` 1
-  - `PhoneContractTest` 4 · `GlassesHudTest` 5
+- 전체 단위·시뮬레이션 테스트 **119개 통과, 실패 0** — shared 100 · phone 14 · glasses 5
+  - `KoreanScheduleParserTest` 30 · `KeywordFilterTest` 8 · `DuplicateGuardTest` 7 · `CalendarMappingTest` 5 · `GeminiScheduleSupportTest` 5 · `ProtocolTest` 5 · `HudLayoutTest` 8 · `UpdateSystemTest` 8 · `StateCodecTest` 2 · `AppSourceFilterTest` 6 · `KeywordAlertTest` 6 · `EndToEndSimulationTest` 9 (안에 50회 무작위 스트레스 포함) · `PreviewExportTest` 1
+  - `PhoneContractTest` 4 · `V11PolicyTest` 10 (자동 감시 ON/OFF · 설정 저장 · 후원 링크·금액) · `GlassesHudTest` 5
 - **끝에서 끝까지 시뮬레이션** — 알림 수신 → 키워드 필터 → 한국어 파싱 → 중복 방지 → 캘린더 매핑 → BT 패킷 → 안경 480×640 HUD 겹침 0건. 50회 무작위 스트레스 포함.
 - **키워드 알림 검증** — 날짜·시간 없는 키워드 일치 → 키워드 알림만 전송·일정 등록 0건, 같은 알림 반복 시 1회만, 키워드 알림 OFF 시 날짜+시간 메시지만 처리, 네이버 캘린더 알림 재수신 → `DuplicateGuard` 중복 차단.
 - **HUD 겹침 검사** — 요약·상세·대기·키워드 알림·긴 문구·오늘 목록 16건(외 N건) 모두 `HudOverlapChecker.check` 빈 결과.
-- **APK** — `aapt2 dump badging` → 폰·안경 둘 다 `versionCode='1' versionName='1.0'` (`package: com.balni.autoplan.phone` / `com.balni.autoplan.glasses`), `apksigner` 인증서 SHA-256 `e1044484…7a8462` (기존 Balni 앱과 같은 debug 키).
+- **APK** — `aapt2 dump badging` → 폰·안경 둘 다 `versionCode='2' versionName='1.1'` (`package: com.balni.autoplan.phone` / `com.balni.autoplan.glasses`), `apksigner` 인증서 SHA-256 `e1044484…7a8462` (기존 Balni 앱과 같은 debug 키).
 - **원격 재다운로드 검증** — `apk-latest` 릴리스에서 두 APK 와 `sha256.txt` 를 다시 받아 `sha256sum -c sha256.txt` OK.
-  - `BalniAutoPlan-Phone-v1.0.apk` — `1f7316738a64bb644cf884e0b1c7e80dd0a2346d583fd4b1cf0d4bf4ff329ef3`
-  - `BalniAutoPlan-Glasses-v1.0.apk` — `48ce581b30afef971aa41424232a87efd78a4687bae5c2aa09c40cb847137ee6`
+  - `BalniAutoPlan-Phone-v1.1.apk` — `ab8ac8053e4a0f24c840a4f2c73b0ea5605e123facec384816b40408d3b4ac41`
+  - `BalniAutoPlan-Glasses-v1.1.apk` — `f673c3cfea028595c17ac81f44b7798a83ee9d863d5e75dbdb41c499f54411a3`
 - 실기기(성실님 휴대폰·로키드 안경) 동작은 직접 설치해 확인해야 합니다 — 여기서 확인한 것은 테스트·빌드·서명·릴리스 배포까지입니다.
 
 ## 저장소 구조
@@ -151,12 +157,12 @@ balni-autoplan/
 │       └── model/, text/, parse/ (MiniJson)
 ├── phone/     com.balni.autoplan.phone — MainActivity, NotificationListenerService, GlassesLinkService,
 │              GlassesLink, AndroidCalendarStore, CalendarAppOpener, GeminiClient, UpdateManager,
-│              AutoPlanRuntime, AutoPlanNotifier, Prefs
+│              AutoPlanRuntime, AutoPlanNotifier, Prefs, MonitorPolicy, SettingsPolicy, DonationPolicy
 ├── glasses/   com.balni.autoplan.glasses — HudActivity, HudView, HudState, BluetoothClient
 ├── docs/      릴리스 노트·릴리스 본문·워크플로 원문
-├── screenshots/ preview_phone_v1_0.png, preview_glasses_v1_0.png
+├── screenshots/ preview_phone_v1_0.png, preview_glasses_v1_0.png, preview_phone_v1_1.png, preview_glasses_v1_1.png
 ├── tools/     render_preview.py
-└── dist/      릴리스 자산(BalniAutoPlan-*-v1.0.apk, sha256.txt)
+└── dist/      릴리스 자산(BalniAutoPlan-*-v1.1.apk, sha256.txt)
 ```
 
 ## 빌드·테스트

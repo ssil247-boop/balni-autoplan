@@ -10,6 +10,7 @@ import com.balni.autoplan.shared.model.MessageEnvelope
 /**
  * 카카오톡·삼성 메시지·구글 메시지 등 알림을 읽어 일정 파이프라인에 넘긴다.
  *  · 사용자가 [알림 접근 허용]을 켜야 동작한다 (`BIND_NOTIFICATION_LISTENER_SERVICE`).
+ *  · `Prefs.autoMonitorEnabled`(자동 감시)가 켜져 있을 때만 알림을 처리한다 — 상단 `[자동 감시 중지]` 로 끈다.
  *  · 이 앱 자신의 알림과 그룹 요약 알림·진행 중 알림은 건너뛴다.
  */
 class AutoPlanNotificationListenerService : NotificationListenerService() {
@@ -35,13 +36,18 @@ class AutoPlanNotificationListenerService : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         sbn ?: return
         try {
-            if (sbn.packageName == packageName) return
+            val notification: Notification = sbn.notification ?: return
+            // 자동 감시 ON/OFF + 자기 앱·진행 중·그룹 요약 필터
+            if (!MonitorPolicy.shouldProcess(
+                    autoMonitorEnabled = AutoPlanRuntime.prefs.autoMonitorEnabled,
+                    isOwnPackage = sbn.packageName == packageName,
+                    isOngoing = sbn.isOngoing,
+                    isGroupSummary = notification.flags and Notification.FLAG_GROUP_SUMMARY != 0
+                )
+            ) return
             // 감시할 앱 선택(카카오톡·문자·네이버 캘린더·네이버·전체 앱)에 들어온 알림만 통과
             val selection = AppSourceFilter.parse(AutoPlanRuntime.prefs.watchedApps)
             if (!selection.allows(sbn.packageName)) return
-            val notification: Notification = sbn.notification ?: return
-            if (sbn.isOngoing) return
-            if (notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
 
             val extras = notification.extras ?: return
             val title = extras.getCharSequence("android.title")?.toString()?.trim().orEmpty()

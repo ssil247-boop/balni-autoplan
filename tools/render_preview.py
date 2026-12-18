@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Balni 오토플랜 v1.0 — 예상화면 미리보기 렌더러.
+Balni 오토플랜 v1.1 — 예상화면 미리보기 렌더러.
 
 안경 HUD 는 실제 앱이 쓰는 `HudLayoutEngine` 좌표(테스트 `PreviewExportTest` 가 내보낸 JSON)를 그대로 그린다.
   · /workspace/downloads/balni-autoplan/hud_480_summary.json        (새 일정 + 오늘 목록)
@@ -9,8 +9,8 @@ Balni 오토플랜 v1.0 — 예상화면 미리보기 렌더러.
 폰 화면은 MainActivity 의 배치·색·문구를 그대로 흉내 낸다.
 
 사용법: python3 tools/render_preview.py
-결과:  /workspace/downloads/balni-autoplan/preview_phone_v1_0.png
-       /workspace/downloads/balni-autoplan/preview_glasses_v1_0.png
+결과:  /workspace/downloads/balni-autoplan/preview_phone_v1_1.png
+       /workspace/downloads/balni-autoplan/preview_glasses_v1_1.png
 """
 import json
 import os
@@ -132,7 +132,7 @@ def build_glasses_preview():
     cap = font(30)
     sub = font(21)
     dim = "#9AA3AE"
-    draw_bold(d, (pad, 24), "Balni 오토플랜 안경 HUD · 480×640 · #00FF66 on #000000 (실제 렌더 배율 ×2)", cap, "#FFFFFF")
+    draw_bold(d, (pad, 24), "Balni 오토플랜 v1.1 안경 HUD · 480×640 · #00FF66 on #000000 (실제 렌더 배율 ×2)", cap, "#FFFFFF")
     d.text((pad, 68), "방금 등록된 일정(날짜/시간/제목/매칭 키워드/장소) + 오늘 등록된 일정 목록 · 키워드 전용 알림 · 겹침 0건(자동 검사)",
            font=sub, fill=dim)
     top = pad + caption_h
@@ -146,7 +146,7 @@ def build_glasses_preview():
     d.text((pad, top + top_h + 20),
            "상태줄 y=60 (안경 OS 상단 바 회피) · 구분선과 글자 겹침 0건 · 키워드 알림은 일정 등록 없이 폰·안경에만 표시",
            font=sub, fill=dim)
-    out = os.path.join(OUT, "preview_glasses_v1_0.png")
+    out = os.path.join(OUT, "preview_glasses_v1_1.png")
     img.save(out)
     return out
 
@@ -359,8 +359,13 @@ def build_phone_preview():
         canvas.paste(img, (OUTER, int(y)))
         y = int(y + img.height + 24)
 
-    # ① 안경 연결 · 권한
+    # ① 자동 감시 + 안경 연결 · 권한
     c = Card()
+    c.title("자동 감시")
+    c.text("● 자동 감시: 켜짐 — 알림을 읽어 일정·키워드를 찾습니다", size=14.5, color=PRIMARY, bold=True)
+    c.y += 8
+    c.button("자동 감시 중지", primary=False, danger=True)
+    c.y += 12
     c.title("안경 연결 · 권한")
     c.text("● 안경 연결됨 (1대) · Glasses_7727", size=14.5, color=PRIMARY, bold=True)
     c.y += 6
@@ -382,6 +387,8 @@ def build_phone_preview():
     c.label("제외 키워드")
     c.input("광고, 홍보")
     c.note("포함 키워드가 맞는 알림이 오면 폰·안경으로 알려 줍니다. 날짜·시간이 있으면 캘린더에도 등록합니다. · 하이픈(-)은 키워드 구분자입니다.")
+    c.button("설정 저장", primary=True)
+    c.text("✓ 설정이 저장되었습니다", size=12.5, color=PRIMARY, bold=True)
     paste_card(c)
 
     # ③ 감시할 앱
@@ -395,6 +402,8 @@ def build_phone_preview():
     c.y += 4
     c.text("감시 중: 카카오톡 · 문자 · 네이버 캘린더 · 네이버", size=12, color=PRIMARY_DARK)
     c.note("체크한 앱의 알림만 읽습니다. `전체 앱`을 켜면 모든 앱 알림에서 키워드·일정을 찾습니다. 기본값: 카카오톡 · 문자 · 네이버 캘린더 · 네이버.")
+    c.button("설정 저장", primary=True)
+    c.text("✓ 설정이 저장되었습니다", size=12.5, color=PRIMARY, bold=True)
     paste_card(c)
 
     # ④ 대상 캘린더
@@ -403,6 +412,8 @@ def build_phone_preview():
     c.spinner("ssil247@gmail.com · 내 캘린더")
     c.note("쓰기 가능한 캘린더 3개 (ACCESS_LEVEL 500 이상) — 지금 대상: ssil247@gmail.com · 내 캘린더")
     c.button("캘린더 목록 새로고침", primary=False)
+    c.button("설정 저장", primary=True)
+    c.text("✓ 설정이 저장되었습니다", size=12.5, color=PRIMARY, bold=True)
     c.note("기기에 동기화된 쓰기 가능한 캘린더(ACCESS_LEVEL 500 이상)만 표시합니다 — 구글 캘린더, 삼성/로컬 캘린더 등. [캘린더 열기]는 네이버 캘린더 앱(com.nhn.android.calendar)이 있으면 그 앱을, 없으면 기본 캘린더 앱을 엽니다.")
     paste_card(c)
 
@@ -426,6 +437,8 @@ def build_phone_preview():
     c.title("Gemini 무료 API 키 (선택)")
     c.input("••••••••••••••••••••••••••••", multiline=False)
     c.note("본인 무료 Gemini API 키를 넣으면 모호한 문장(날짜 추정 등)만 Google Gemini로 보강합니다. 실패하면 온디바이스 결과로 폴백합니다. 키는 이 휴대폰에만 저장되며 소스·APK·저장소에 들어가지 않습니다. (무료 한도 내)")
+    c.button("설정 저장", primary=True)
+    c.text("✓ 설정이 저장되었습니다", size=12.5, color=PRIMARY, bold=True)
     paste_card(c)
 
     # ⑧ 등록 내역
@@ -445,19 +458,28 @@ def build_phone_preview():
     # ⑨ 앱 정보 · 업데이트
     c = Card()
     c.title("앱 정보 · 업데이트")
-    c.text("최신 버전 사용 중 (v1.0)", size=14, color=TEXT)
+    c.text("최신 버전 사용 중 (v1.1)", size=14, color=TEXT)
     c.y += 8
     c.button("업데이트 확인 · 자동 펌업", primary=True)
     c.button("안경 자동 펌업", primary=False)
     c.checkbox_row("연결 시 안경 자동 펌업", True)
     c.y += 6
-    c.text("v1.0 (versionCode 1) · 개인 개발·테스트용 빌드", size=12, color=DIM)
+    c.text("v1.1 (versionCode 2) · 개인 개발·테스트용 빌드", size=12, color=DIM)
     c.note("릴리스의 sha256.txt 와 내려받은 APK 해시가 같을 때만 설치합니다. 수집한 메시지는 이 휴대폰에서 처리하며, Gemini 키를 넣은 경우 모호한 문장만 Google Gemini로 전송합니다.")
+    paste_card(c)
+
+    # ⑩ 후원 — ☕ 커피 한 잔 후원하기 (카카오페이)
+    c = Card()
+    c.title("☕ 커피 한 잔 후원하기")
+    c.note("무료로 만든 Balni 오토플랜이 도움이 되었다면 커피 한 잔으로 응원해 주세요. 버튼을 누르면 1,000원 / 2,000원 중 고를 수 있고, 고른 금액은 카카오페이 화면에서 확인합니다. 버튼을 길게 누르면 후원 링크를 바꿀 수 있습니다.")
+    c.text("후원 링크: https://qr.kakaopay.com/281006011000037244641399 (기본 카카오페이)", size=12, color=DIM)
+    c.button("☕ 커피 한 잔 후원하기", primary=True)
+    c.button("후원 링크 변경", primary=False, small=True)
     paste_card(c)
 
     y = int(y) + 20
     img = canvas.crop((0, 0, 1080, y))
-    out = os.path.join(OUT, "preview_phone_v1_0.png")
+    out = os.path.join(OUT, "preview_phone_v1_1.png")
     img.save(out)
     return out
 

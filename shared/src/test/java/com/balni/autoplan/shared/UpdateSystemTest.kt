@@ -60,6 +60,24 @@ class UpdateSystemTest {
     }
 
     @Test
+    fun `릴리스에 여러 버전 자산이 함께 있어도 본문 버전과 이름이 맞는 자산을 고른다`() {
+        val json = """
+            {"tag_name":"apk-latest","body":"VERSION_CODE=2\nVERSION_NAME=1.1\n","assets":[
+              {"name":"BalniAutoPlan-Phone-v1.0.apk","size":10,"browser_download_url":"https://x/p10.apk"},
+              {"name":"BalniAutoPlan-Glasses-v1.0.apk","size":20,"browser_download_url":"https://x/g10.apk"},
+              {"name":"BalniAutoPlan-Phone-v1.1.apk","size":11,"browser_download_url":"https://x/p11.apk"},
+              {"name":"BalniAutoPlan-Glasses-v1.1.apk","size":21,"browser_download_url":"https://x/g11.apk"},
+              {"name":"sha256.txt","size":30,"browser_download_url":"https://x/s.txt"}
+            ]}
+        """.trimIndent()
+        val info = ReleaseManifest.parseReleaseJson(json)!!
+        assertEquals(2, info.versionCode)
+        assertEquals("1.1", info.versionName)
+        assertEquals("BalniAutoPlan-Phone-v1.1.apk", info.phoneApk?.name)
+        assertEquals("BalniAutoPlan-Glasses-v1.1.apk", info.glassesApk?.name)
+    }
+
+    @Test
     fun `깨진 JSON 이나 GitHub 오류 응답은 null`() {
         assertNull(ReleaseManifest.parseReleaseJson("{\"message\":\"Not Found\"}"))
         assertNull(ReleaseManifest.parseReleaseJson("not json"))

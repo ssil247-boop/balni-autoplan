@@ -25,17 +25,27 @@ data class ReleaseInfo(
     fun asset(name: String): ReleaseAsset? = assets.firstOrNull { it.name == name }
 
     /**
-     * 폰·안경 APK 자산 이름은 버전마다 바뀐다 — `BalniAutoPlan-Phone-v1.0.apk`,
+     * 폰·안경 APK 자산 이름은 버전마다 바뀌다 — `BalniAutoPlan-Phone-v1.0.apk`,
      * `BalniAutoPlan-Glasses-v1.0.apk`. 그래서 정확한 이름 대신 접두사로 찾는다.
      * (예전 고정 이름 `balni-autoplan-phone.apk` 도 함께 본다)
+     * 릴리스에 여러 버전의 자산이 함께 있어도 본문의 `VERSION_NAME` 과 이름이 맞는 자산을 먼저 고른다.
      */
     val phoneApk: ReleaseAsset?
-        get() = assets.firstOrNull { it.name.startsWith(PHONE_ASSET_PREFIX) && it.name.endsWith(APK_SUFFIX) }
-            ?: asset("balni-autoplan-phone.apk")
+        get() = versionedAsset(PHONE_ASSET_PREFIX) ?: asset("balni-autoplan-phone.apk")
 
     val glassesApk: ReleaseAsset?
-        get() = assets.firstOrNull { it.name.startsWith(GLASSES_ASSET_PREFIX) && it.name.endsWith(APK_SUFFIX) }
+        get() = versionedAsset(GLASSES_ASSET_PREFIX)
             ?: asset("balni-autoplan-glasses.apk")
+
+    private fun versionedAsset(prefix: String): ReleaseAsset? {
+        val candidates = assets.filter { it.name.startsWith(prefix) && it.name.endsWith(APK_SUFFIX) }
+        if (candidates.isEmpty()) return null
+        if (versionName.isNotBlank()) {
+            val expected = "$prefix" + "v${versionName}$APK_SUFFIX"
+            candidates.firstOrNull { it.name == expected }?.let { return it }
+        }
+        return candidates.first()
+    }
 
     val sha256Asset: ReleaseAsset? get() = asset(SHA_ASSET)
 
@@ -58,6 +68,10 @@ data class ReleaseInfo(
         /** v1.0 릴리스 자산 이름 (문서·검증용) */
         const val PHONE_ASSET_V1_0 = "BalniAutoPlan-Phone-v1.0.apk"
         const val GLASSES_ASSET_V1_0 = "BalniAutoPlan-Glasses-v1.0.apk"
+
+        /** v1.1 릴리스 자산 이름 (문서·검증용) */
+        const val PHONE_ASSET_V1_1 = "BalniAutoPlan-Phone-v1.1.apk"
+        const val GLASSES_ASSET_V1_1 = "BalniAutoPlan-Glasses-v1.1.apk"
     }
 }
 

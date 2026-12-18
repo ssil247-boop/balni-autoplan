@@ -10,10 +10,24 @@ class Prefs(context: Context) {
     companion object {
         /** 기본 포함 키워드 — 사용자가 쉼표·하이픈·줄바꿈으로 자유롭게 고친다 */
         const val DEFAULT_INCLUDE_KEYWORDS = "생일, 약속, 모임, 예약"
+
+        /** 자동 감시(알림 수집) 기본값 — 켜짐 */
+        const val DEFAULT_AUTO_MONITOR_ENABLED: Boolean = MonitorPolicy.DEFAULT_ENABLED
+
+        /** 연결 시 안경 자동 펌업 기본값 — 켜짐 */
+        const val DEFAULT_AUTO_PUSH_GLASSES: Boolean = true
+
+        /** 후원 링크 기본값 — 카카오페이 송금 링크 */
+        const val DEFAULT_DONATE_LINK: String = DonationPolicy.DEFAULT_LINK
     }
 
     private val sp: SharedPreferences =
         context.getSharedPreferences("balni_autoplan_prefs", Context.MODE_PRIVATE)
+
+    /** 자동 감시(알림 수집) ON/OFF — 상단 `[자동 감시 시작/중지]` 버튼, 기본 켜짐 */
+    var autoMonitorEnabled: Boolean
+        get() = sp.getBoolean("auto_monitor_enabled", DEFAULT_AUTO_MONITOR_ENABLED)
+        set(value) { sp.edit().putBoolean("auto_monitor_enabled", value).apply() }
 
     /** 키워드 알림 ON/OFF */
     var keywordAlertOn: Boolean
@@ -55,8 +69,18 @@ class Prefs(context: Context) {
         set(value) { sp.edit().putString("gemini_api_key", value).apply() }
 
     var autoPushGlasses: Boolean
-        get() = sp.getBoolean("auto_push_glasses", true)
+        get() = sp.getBoolean("auto_push_glasses", DEFAULT_AUTO_PUSH_GLASSES)
         set(value) { sp.edit().putBoolean("auto_push_glasses", value).apply() }
+
+    /** 후원 링크 — 저장된 값이 없거나 잘못되면 기본 카카오페이 송금 링크 */
+    var donateLink: String
+        get() = DonationPolicy.resolveLink(sp.getString("donate_link", null))
+        set(value) { sp.edit().putString("donate_link", DonationPolicy.normalizeLink(value) ?: "").apply() }
+
+    /** 마지막으로 고른 후원 금액 (기본 1,000원) */
+    var lastDonateAmount: Int
+        get() = sp.getInt("last_donate_amount", DonationPolicy.AMOUNT_1000)
+        set(value) { sp.edit().putInt("last_donate_amount", value).apply() }
 
     var glassesLinkOn: Boolean
         get() = sp.getBoolean("glasses_link_on", false)

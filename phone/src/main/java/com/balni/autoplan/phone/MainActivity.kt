@@ -60,6 +60,15 @@ class MainActivity : AppCompatActivity() {
     // 상태
     private lateinit var tvLinkStatus: TextView
     private lateinit var btnLink: Button
+
+    // 자동 감시 (v1.1)
+    private lateinit var tvMonitorStatus: TextView
+    private lateinit var btnMonitor: Button
+
+    // 업데이트 배너 (v1.1)
+    private lateinit var bannerUpdate: LinearLayout
+    private lateinit var tvBannerUpdate: TextView
+    private var bannerRemote: ReleaseInfo? = null
     private lateinit var tvCalAccess: TextView
     private lateinit var btnCalPerm: Button
     private lateinit var tvNotifAccess: TextView
@@ -71,6 +80,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvKeywordNote: TextView
     private lateinit var etInclude: EditText
     private lateinit var etExclude: EditText
+    private lateinit var btnSaveKeyword: Button
+    private lateinit var tvKeywordSaved: TextView
 
     // 감시할 앱
     private lateinit var cbKakao: CheckBox
@@ -80,6 +91,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var cbAllApps: CheckBox
     private lateinit var tvAppsNote: TextView
     private var appsSuppress = false
+    private lateinit var btnSaveApps: Button
+    private lateinit var tvAppsSaved: TextView
 
     // 캘린더
     private lateinit var spinnerCalendar: Spinner
@@ -87,6 +100,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnRefreshCalendar: Button
     private val spinnerOptions = ArrayList<DeviceCalendar>()
     private var spinnerSuppress = false
+    private lateinit var btnSaveCalendar: Button
+    private lateinit var tvCalendarSaved: TextView
+    private var pendingCalendar: DeviceCalendar? = null
+    private var calendarDirty = false
 
     // 등록 방식
     private lateinit var switchAuto: Switch
@@ -96,6 +113,16 @@ class MainActivity : AppCompatActivity() {
     // 직접 입력 · Gemini
     private lateinit var etManual: EditText
     private lateinit var etGemini: EditText
+    private lateinit var btnSaveGemini: Button
+    private lateinit var tvGeminiSaved: TextView
+
+    // 후원 (v1.1)
+    private lateinit var btnDonate: Button
+    private lateinit var btnDonateLink: Button
+    private lateinit var tvDonateLink: TextView
+
+    /** populateInitialValues 동안 TextWatcher 가 "변경 사항"을 띄우지 않게 한다 */
+    private var suppressDirty = false
 
     // 등록 내역
     private lateinit var historyContainer: LinearLayout
@@ -121,8 +148,8 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         AutoPlanRuntime.init(this)
         setContentView(buildRoot())
-        wireEvents()
         populateInitialValues()
+        wireEvents()
         handleShareIntent(intent)
     }
 
@@ -142,11 +169,8 @@ class MainActivity : AppCompatActivity() {
         if (AutoPlanRuntime.prefs.glassesLinkOn && !AutoPlanRuntime.glassesLink.isRunning) {
             GlassesLinkService.start(this)
         }
-        // 10분 넘게 확인하지 않았으면 조용히 업데이트 확인
-        val now = System.currentTimeMillis()
-        if (now - AutoPlanRuntime.prefs.lastUpdateCheckAt > 10 * 60_000L) {
-            checkForUpdate(showDialog = false)
-        }
+        // 앱을 열 때마다 apk-latest 확인 (10분 캐시) — 새 버전이 있으면 맨 위 배너로 원클릭 업데이트
+        checkForUpdate(showDialog = false, force = false)
     }
 
     override fun onPause() {
@@ -189,6 +213,12 @@ class MainActivity : AppCompatActivity() {
             val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             lp.topMargin = dp(6)
             layoutParams = lp
+        }
+
+    /** 카드별 `[설정 저장]` 결과 문구 — "✓ 설정이 저장되었습니다" (v1.1) */
+    private fun saveStatusTextView(): TextView =
+        textView("", 12.5f, R.color.primary, bold = true).apply {
+            addTopMargin(this, 8, 0)
         }
 
     private fun newEditText(hint: String, multiLine: Boolean = true): EditText =
@@ -329,9 +359,35 @@ class MainActivity : AppCompatActivity() {
             addTopMargin(this, 2, 14)
         })
 
-        // ① 상태 카드
+        // 🔔 새 버전 알림 배너 — 앱 실행 시 apk-latest 확인 → 새 버전이면 원클릭 업데이트 (v1.1)
+        bannerUpdate = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), dp(13), dp(14), dp(13))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(12).toFloat()
+                setColor(col(R.color.primary))
+            }
+            visibility = View.GONE
+            setOnClickListener {
+                val remote = bannerRemote ?: return@setOnClickListener
+                runPhoneUpdate(remote)
+            }
+        }
+        tvBannerUpdate = textView("", 14f, R.color.text, bold = true).apply { setTextColor(Color.WHITE) }
+        bannerUpdate.addView(tvBannerUpdate, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        bannerUpdate.addView(textView("›", 18f, R.color.text, bold = true).apply { setTextColor(Color.WHITE) })
+        addTopMargin(bannerUpdate, 0, 12)
+        root.addView(bannerUpdate)
+
+        // ① 상태 카드 — 자동 감시(맨 위) + 안경 연결 · 권한
         val statusCard = newCard()
-        statusCard.addView(sectionTitle("안경 연결 · 권한"))
+        statusCard.addView(sectionTitle("자동 감시"))
+        tvMonitorStatus = textView(MonitorPolicy.isRunningText(true), 14.5f, R.color.primary, bold = true)
+        statusCard.addView(tvMonitorStatus)
+        btnMonitor = newButton(MonitorPolicy.buttonText(true), primary = false, danger = true)
+        statusCard.addView(row(btnMonitor))
+        statusCard.addView(sectionTitle("안경 연결 · 권한").apply { addTopMargin(this, 16, 6) })
         tvLinkStatus = textView("● 안경 미연결", 14.5f, R.color.text, bold = true)
         statusCard.addView(tvLinkStatus)
 
@@ -367,6 +423,10 @@ class MainActivity : AppCompatActivity() {
         etExclude = newEditText("예: 광고, 홍보")
         filterCard.addView(etExclude)
         filterCard.addView(note("포함 키워드가 맞는 알림이 오면 폰·안경으로 알려 줍니다. 날짜·시간이 있으면 캘린더에도 등록합니다. · 하이픈(-)은 키워드 구분자입니다."))
+        btnSaveKeyword = newButton("설정 저장", primary = true)
+        filterCard.addView(row(btnSaveKeyword))
+        tvKeywordSaved = saveStatusTextView()
+        filterCard.addView(tvKeywordSaved)
         root.addView(filterCard)
 
         // ②-2 감시할 앱 선택
@@ -380,7 +440,11 @@ class MainActivity : AppCompatActivity() {
         for (cb in listOf(cbKakao, cbSms, cbNaverCal, cbNaver, cbAllApps)) appsCard.addView(cb)
         tvAppsNote = note("")
         appsCard.addView(tvAppsNote)
-        appsCard.addView(note("체크한 앱의 알림만 읽습니다. `전체 앱`을 켜우면 모든 앱 알림에서 키워드·일정을 찾습니다. 기본값: 카카오톡 · 문자 · 네이버 캘린더 · 네이버."))
+        appsCard.addView(note("체크한 앱의 알림만 읽습니다. `전체 앱`을 켜면 모든 앱 알림에서 키워드·일정을 찾습니다. 기본값: 카카오톡 · 문자 · 네이버 캘린더 · 네이버."))
+        btnSaveApps = newButton("설정 저장", primary = true)
+        appsCard.addView(row(btnSaveApps))
+        tvAppsSaved = saveStatusTextView()
+        appsCard.addView(tvAppsSaved)
         root.addView(appsCard)
 
         // ③ 대상 캘린더 (네이버 캘린더 앱 포함 기기에 동기화된 쓰기 가능 캘린더)
@@ -401,6 +465,10 @@ class MainActivity : AppCompatActivity() {
         calendarCard.addView(tvCalendarNote)
         btnRefreshCalendar = newButton("캘린더 목록 새로고침", primary = false)
         calendarCard.addView(row(btnRefreshCalendar))
+        btnSaveCalendar = newButton("설정 저장", primary = true)
+        calendarCard.addView(row(btnSaveCalendar))
+        tvCalendarSaved = saveStatusTextView()
+        calendarCard.addView(tvCalendarSaved)
         root.addView(calendarCard)
 
         // ④ 등록 방식 · 확인 대기
@@ -442,6 +510,10 @@ class MainActivity : AppCompatActivity() {
         }
         geminiCard.addView(etGemini)
         geminiCard.addView(note("본인 무료 Gemini API 키를 넣으면 모호한 문장(날짜 추정 등)만 Google Gemini로 보강합니다. 실패하면 온디바이스 결과로 폴백합니다. 키는 이 휴대폰에만 저장되며 소스·APK·저장소에 들어가지 않습니다. (무료 한도 내)"))
+        btnSaveGemini = newButton("설정 저장", primary = true)
+        geminiCard.addView(row(btnSaveGemini))
+        tvGeminiSaved = saveStatusTextView()
+        geminiCard.addView(tvGeminiSaved)
         root.addView(geminiCard)
 
         // ⑦ 등록 내역
@@ -475,6 +547,22 @@ class MainActivity : AppCompatActivity() {
         updateCard.addView(note("릴리스의 sha256.txt 와 내려받은 APK 해시가 같을 때만 설치합니다. 수집한 메시지는 이 휴대폰에서 처리하며, Gemini 키를 넣은 경우 모호한 문장만 Google Gemini로 전송합니다."))
         root.addView(updateCard)
 
+        // ⑨ 후원 — ☕ 커피 한 잔 후원하기 (카카오페이 연동, v1.1)
+        val donateCard = newCard()
+        donateCard.addView(sectionTitle(DonationPolicy.TITLE))
+        donateCard.addView(note("무료로 만든 Balni 오토플랜이 도움이 되었다면 커피 한 잔으로 응원해 주세요. 버튼을 누르면 1,000원 / 2,000원 중 고를 수 있고, 고른 금액은 카카오페이 화면에서 확인합니다. 버튼을 길게 누르면 후원 링크를 바꿀 수 있습니다."))
+        tvDonateLink = textView("", 12f, R.color.dim).apply { addTopMargin(this, 6, 0) }
+        donateCard.addView(tvDonateLink)
+        btnDonate = newButton(DonationPolicy.BUTTON_TEXT, primary = true)
+        btnDonate.setOnLongClickListener {
+            showDonateLinkDialog()
+            true
+        }
+        donateCard.addView(row(btnDonate))
+        btnDonateLink = newButton("후원 링크 변경", primary = false, small = true)
+        donateCard.addView(row(btnDonateLink))
+        root.addView(donateCard)
+
         return scroll
     }
 
@@ -482,14 +570,19 @@ class MainActivity : AppCompatActivity() {
 
     private fun populateInitialValues() {
         val prefs = AutoPlanRuntime.prefs
+        suppressDirty = true
         etInclude.setText(prefs.includeKeywords)
         etExclude.setText(prefs.excludeKeywords)
         etGemini.setText(prefs.geminiApiKey)
+        suppressDirty = false
         switchKeywordAlert.isChecked = prefs.keywordAlertOn
         switchAuto.isChecked = prefs.autoRegister
         checkAutoPush.isChecked = prefs.autoPushGlasses
         tvModeNote.text = modeNoteText(prefs.autoRegister)
         tvKeywordNote.text = keywordNoteText(prefs.keywordAlertOn)
+        pendingCalendar = null
+        calendarDirty = false
+        refreshDonateLinkText()
 
         // 감시할 앱 선택 초기값
         val selection = AppSourceFilter.parse(prefs.watchedApps)
@@ -538,8 +631,9 @@ class MainActivity : AppCompatActivity() {
     private fun onAppsChanged() {
         if (appsSuppress) return
         val selection = currentSelection()
-        AutoPlanRuntime.prefs.watchedApps = AppSourceFilter.encode(selection)
+        // v1.1: 체크박스 변경은 [설정 저장]을 눌러야 저장된다
         updateAppsUi(selection)
+        if (!suppressDirty) markDirty(tvAppsSaved)
     }
 
     private fun modeNoteText(auto: Boolean): String =
@@ -556,23 +650,22 @@ class MainActivity : AppCompatActivity() {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
             override fun afterTextChanged(s: Editable?) {
-                prefs.includeKeywords = s?.toString().orEmpty()
-                AutoPlanRuntime.reloadConfig()
+                // v1.1: 입력란은 [설정 저장]을 누를 때만 저장한다
+                if (!suppressDirty) markDirty(tvKeywordSaved)
             }
         })
         etExclude.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
             override fun afterTextChanged(s: Editable?) {
-                prefs.excludeKeywords = s?.toString().orEmpty()
-                AutoPlanRuntime.reloadConfig()
+                if (!suppressDirty) markDirty(tvKeywordSaved)
             }
         })
         etGemini.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
             override fun afterTextChanged(s: Editable?) {
-                prefs.geminiApiKey = s?.toString().orEmpty().trim()
+                if (!suppressDirty) markDirty(tvGeminiSaved)
             }
         })
 
@@ -602,10 +695,16 @@ class MainActivity : AppCompatActivity() {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
                 if (spinnerSuppress) return
                 val calendar = spinnerOptions.getOrNull(position) ?: return
-                if (calendar.id != prefs.calendarId) {
-                    AutoPlanRuntime.selectCalendar(calendar)
-                    Toast.makeText(this@MainActivity, "대상 캘린더: ${calendar.label()}", Toast.LENGTH_SHORT).show()
+                // 프로그램이 채운 선택(저장된 대상과 같음)으로는 "변경 사항"을 띄우지 않는다
+                if (calendarDirty) {
+                    if (pendingCalendar?.id == calendar.id) return
+                } else if (calendar.id == prefs.calendarId) {
+                    return
                 }
+                // v1.1: 고른 캘린더는 [설정 저장]을 눌러야 적용된다
+                pendingCalendar = calendar
+                calendarDirty = true
+                if (!suppressDirty) markDirty(tvCalendarSaved)
             }
 
             override fun onNothingSelected(parent: AdapterView<*>?) {}
@@ -651,7 +750,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        btnCheckUpdate.setOnClickListener { checkForUpdate(showDialog = true) }
+        btnCheckUpdate.setOnClickListener { checkForUpdate(showDialog = true, force = true) }
         btnPushGlasses.setOnClickListener {
             if (!AutoPlanRuntime.isLinkOn()) {
                 Toast.makeText(this, "먼저 `안경 연결`을 켜세요", Toast.LENGTH_SHORT).show()
@@ -660,6 +759,15 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this, "안경 앱을 보냅니다 — 진행률은 상태줄에 표시됩니다", Toast.LENGTH_LONG).show()
             }
         }
+
+        // v1.1 — 자동 감시 · 설정 저장 · 후원
+        btnMonitor.setOnClickListener { toggleMonitor() }
+        btnSaveKeyword.setOnClickListener { saveKeywordCard() }
+        btnSaveApps.setOnClickListener { saveAppsCard() }
+        btnSaveCalendar.setOnClickListener { saveCalendarCard() }
+        btnSaveGemini.setOnClickListener { saveGeminiCard() }
+        btnDonate.setOnClickListener { showDonateDialog() }
+        btnDonateLink.setOnClickListener { showDonateLinkDialog() }
     }
 
     private fun handleShareIntent(intent: Intent?) {
@@ -741,6 +849,13 @@ class MainActivity : AppCompatActivity() {
     private fun refreshUi() {
         val prefs = AutoPlanRuntime.prefs
 
+        // 자동 감시 상태 (v1.1)
+        val monitorOn = prefs.autoMonitorEnabled
+        tvMonitorStatus.text = MonitorPolicy.isRunningText(monitorOn)
+        tvMonitorStatus.setTextColor(col(if (monitorOn) R.color.primary else R.color.stop))
+        btnMonitor.text = MonitorPolicy.buttonText(monitorOn)
+        applyButtonStyle(btnMonitor, primary = !monitorOn, danger = monitorOn)
+
         // 안경 연결 상태
         val linkOn = AutoPlanRuntime.isLinkOn()
         val clients = AutoPlanRuntime.linkClientCount()
@@ -782,6 +897,8 @@ class MainActivity : AppCompatActivity() {
         } else {
             tvUpdateStatus.text = UpdatePolicy.phoneStatusText(BuildConfig.VERSION_CODE, BuildConfig.VERSION_NAME, lastRemote)
         }
+        updateUpdateBanner(lastRemote)
+        refreshDonateLinkText()
     }
 
     private fun refreshCalendars() {
@@ -796,8 +913,13 @@ class MainActivity : AppCompatActivity() {
             this, android.R.layout.simple_spinner_item, list.map { it.label() }
         ).apply { setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
         spinnerCalendar.adapter = adapter
-        var idx = list.indexOfFirst { it.id == prefs.calendarId }
-        if (idx < 0 && list.isNotEmpty()) {
+        // 저장 전 선택(pendingCalendar)이 있으면 그 항목을 유지한다 (v1.1)
+        var idx = if (calendarDirty && pendingCalendar != null) {
+            list.indexOfFirst { it.id == pendingCalendar?.id }
+        } else {
+            list.indexOfFirst { it.id == prefs.calendarId }
+        }
+        if (!calendarDirty && idx < 0 && list.isNotEmpty()) {
             val picked = CalendarSelection.pickDefault(list, prefs.calendarId.takeIf { it > 0 })
             if (picked != null) {
                 idx = list.indexOfFirst { it.id == picked.id }
@@ -912,14 +1034,154 @@ class MainActivity : AppCompatActivity() {
 
     // ── 업데이트 ──────────────────────────────────────────────────────
 
-    private fun checkForUpdate(showDialog: Boolean) {
-        tvUpdateStatus.text = "업데이트 확인 중…"
-        AutoPlanRuntime.updater.checkAsync(force = true) { result ->
+    // ── 자동 감시 · 설정 저장 · 후원 (v1.1) ────────────────────────────
+
+    /** 카드의 입력값이 바뀌었을 때 저장 전 상태를 알린다 */
+    private fun markDirty(tv: TextView) {
+        if (!::tvKeywordSaved.isInitialized) return
+        tv.text = SettingsPolicy.DIRTY_MESSAGE
+        tv.setTextColor(col(R.color.dim))
+    }
+
+    private fun showSaved(tv: TextView) {
+        tv.text = SettingsPolicy.savedText()
+        tv.setTextColor(col(R.color.primary))
+        Toast.makeText(this, SettingsPolicy.SAVED_MESSAGE, Toast.LENGTH_SHORT).show()
+    }
+
+    /** 상단 [자동 감시 시작] / [자동 감시 중지] — 알림 리스너가 이 값을 본다 */
+    private fun toggleMonitor() {
+        val prefs = AutoPlanRuntime.prefs
+        val next = !prefs.autoMonitorEnabled
+        prefs.autoMonitorEnabled = next
+        refreshUi()
+        Toast.makeText(this, MonitorPolicy.toggleToast(next), Toast.LENGTH_SHORT).show()
+    }
+
+    private fun saveKeywordCard() {
+        val prefs = AutoPlanRuntime.prefs
+        prefs.includeKeywords = SettingsPolicy.normalizeInclude(etInclude.text.toString())
+        prefs.excludeKeywords = SettingsPolicy.normalizeExclude(etExclude.text.toString())
+        AutoPlanRuntime.reloadConfig()
+        showSaved(tvKeywordSaved)
+    }
+
+    private fun saveAppsCard() {
+        val prefs = AutoPlanRuntime.prefs
+        val selection = currentSelection()
+        val stored = SettingsPolicy.watchedAppsToStore(selection)
+        if (stored == null) {
+            Toast.makeText(this, "감시할 앱을 하나 이상 선택해 주세요", Toast.LENGTH_SHORT).show()
+            return
+        }
+        prefs.watchedApps = stored
+        updateAppsUi(selection)
+        showSaved(tvAppsSaved)
+    }
+
+    private fun saveCalendarCard() {
+        val calendar = pendingCalendar
+            ?: spinnerOptions.getOrNull(spinnerCalendar.selectedItemPosition)
+        if (calendar == null || !SettingsPolicy.canSaveCalendar(calendar.id)) {
+            Toast.makeText(this, "대상 캘린더를 먼저 불러와 선택해 주세요", Toast.LENGTH_SHORT).show()
+            return
+        }
+        AutoPlanRuntime.selectCalendar(calendar)
+        pendingCalendar = calendar
+        calendarDirty = false
+        showSaved(tvCalendarSaved)
+    }
+
+    private fun saveGeminiCard() {
+        AutoPlanRuntime.prefs.geminiApiKey = SettingsPolicy.normalizeGeminiKey(etGemini.text.toString())
+        showSaved(tvGeminiSaved)
+    }
+
+    // ── 후원 (카카오페이) ────────────────────────────────────────────
+
+    /** `☕ 커피 한 잔 후원하기` → 1,000원 / 2,000원 선택 다이얼로그 → 링크 열기 */
+    private fun showDonateDialog() {
+        val prefs = AutoPlanRuntime.prefs
+        val labels = DonationPolicy.choiceLabels().toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle(DonationPolicy.TITLE)
+            .setItems(labels) { _, which ->
+                val amount = DonationPolicy.AMOUNTS.getOrNull(which) ?: return@setItems
+                if (!DonationPolicy.isAllowedAmount(amount)) return@setItems
+                prefs.lastDonateAmount = amount
+                Toast.makeText(this, DonationPolicy.confirmMessage(amount), Toast.LENGTH_SHORT).show()
+                openDonateLink(DonationPolicy.resolveLink(prefs.donateLink))
+            }
+            .setNegativeButton("닫기", null)
+            .show()
+    }
+
+    private fun openDonateLink(url: String) {
+        try {
+            // 카카오페이 앱이 qr.kakaopay.com 링크를 받으면 앱으로, 아니면 브라우저로 열린다
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (e: Exception) {
+            Toast.makeText(this, "후원 링크를 열 수 없습니다: ${e.message}", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun showDonateLinkDialog() {
+        val prefs = AutoPlanRuntime.prefs
+        val input = newEditText("https://... (카카오페이·토스 송금 링크)", multiLine = false).apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            setText(prefs.donateLink)
+            setSelection(text.length)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("후원 링크 변경")
+            .setMessage("기본값은 Balni 내비·부동산 앱과 같은 카카오페이 송금 링크입니다. 다른 카카오페이·토스 송금 링크로 바꿀 수 있으며, 입력한 링크는 이 휴대폰에만 저장됩니다.")
+            .setView(input)
+            .setPositiveButton("저장") { _, _ ->
+                val normalized = DonationPolicy.normalizeLink(input.text.toString())
+                if (normalized == null) {
+                    Toast.makeText(this, "http:// 또는 https://로 시작하는 주소를 입력해 주세요", Toast.LENGTH_SHORT).show()
+                } else {
+                    prefs.donateLink = normalized
+                    refreshDonateLinkText()
+                    Toast.makeText(this, "후원 링크를 저장했습니다", Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNeutralButton("기본값으로") { _, _ ->
+                prefs.donateLink = DonationPolicy.DEFAULT_LINK
+                refreshDonateLinkText()
+                Toast.makeText(this, "기본 카카오페이 링크로 되돌렸습니다", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("취소", null)
+            .show()
+    }
+
+    private fun refreshDonateLinkText() {
+        if (!::tvDonateLink.isInitialized) return
+        tvDonateLink.text = DonationPolicy.linkSummary(AutoPlanRuntime.prefs.donateLink)
+    }
+
+    private fun checkForUpdate(showDialog: Boolean, force: Boolean = true) {
+        if (showDialog) tvUpdateStatus.text = "업데이트 확인 중…"
+        AutoPlanRuntime.updater.checkAsync(force = force) { result ->
             if (isFinishing || isDestroyed) return@checkAsync
             val remote = result.remote
             lastRemote = remote
             tvUpdateStatus.text = UpdatePolicy.phoneStatusText(BuildConfig.VERSION_CODE, BuildConfig.VERSION_NAME, remote)
+            updateUpdateBanner(remote)
             if (showDialog) showUpdateDialog(result)
+        }
+    }
+
+    /** 상단 원클릭 업데이트 배너 — 새 버전이 있을 때만 보인다 (v1.1) */
+    private fun updateUpdateBanner(remote: ReleaseInfo?) {
+        if (!::bannerUpdate.isInitialized) return
+        bannerRemote = remote
+        val text = UpdatePolicy.bannerText(BuildConfig.VERSION_CODE, remote)
+        if (text.isBlank()) {
+            bannerUpdate.visibility = View.GONE
+        } else {
+            tvBannerUpdate.text = "⬆ $text"
+            bannerUpdate.visibility = View.VISIBLE
         }
     }
 
