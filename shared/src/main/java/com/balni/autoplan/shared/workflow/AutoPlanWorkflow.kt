@@ -4,6 +4,7 @@ import com.balni.autoplan.shared.calendar.CalendarEventDraft
 import com.balni.autoplan.shared.calendar.CalendarMapping
 import com.balni.autoplan.shared.dedup.DuplicateGuard
 import com.balni.autoplan.shared.filter.KeywordFilter
+import com.balni.autoplan.shared.filter.MailNotificationFilter
 import com.balni.autoplan.shared.model.AutoPlanTime
 import com.balni.autoplan.shared.model.ExistingCalendarEvent
 import com.balni.autoplan.shared.model.MessageEnvelope
@@ -16,6 +17,7 @@ import com.balni.autoplan.shared.protocol.AutoPlanCodec
 import com.balni.autoplan.shared.protocol.ScheduleMessage
 import com.balni.autoplan.shared.text.ScheduleTexts
 import java.time.LocalDateTime
+import java.util.Locale
 import java.util.UUID
 
 /** 기기 캘린더 쓰기 — 폰이 `CalendarContract` 로 구현하고, 테스트는 가짜 저장소를 넣는다. */
@@ -85,6 +87,15 @@ class AutoPlanWorkflow(
     /** 이미 키워드 알림을 보낸 원문 해시 — 같은 알림이 여러 번 올 때 반복 알림을 막는다 */
     private val alertedHashes: MutableSet<String> = HashSet()
 
+    /** v1.2 — 최근 처리한 메일 알림 서명(해시)과 처리 시각. 같은 메일 알림이 잠깐 사이에 다시 오면 한 번만 처리한다. */
+    private val recentMailNotices: LinkedHashMap<String, Long> = LinkedHashMap()
+
+    companion object {
+        /** 같은 메일 알림을 중복으로 보지 않는 시간 창 (10분) */
+        const val MAIL_DEDUPE_WINDOW_MS: Long = 10 * 60_000L
+        private const val MAX_RECENT_MAIL_NOTICES: Int = 64
+    }
+
     fun updateConfig(newConfig: WorkflowConfig) {
         config = newConfig
     }
@@ -94,11 +105,37 @@ class AutoPlanWorkflow(
     // ── 알림/공유/수동 입력 처리 ───────────────────────────────────────
 
     fun onMessage(envelope: MessageEnvelope, now: LocalDateTime): ProcessResult {
-        val text = envelope.fullText
+        // v1.2 — 메일 알림(네이버 메일 · 지메일)은 광고·프로모션·요약·인증 알림을 먼저 거른다
+        val mailCheck = MailNotificationFilter.check(envelope)
+        if (!mailCheck.accepted) return ProcessResult.Ignored(mailCheck.reason)
+        val text = mailCheck.text
         if (text.isBlank()) return ProcessResult.Ignored("빈 메시지")
 
-        // 키워드 알림이 꺼져 있으면 포함 키워드를 쓰지 않고 날짜+시간 메시지만 대상으로 본다
-        val include = if (config.keywordAlertOn) config.includeKeywords else emptyList()
+        val nowMillis = toMillis(now)
+
+        // v1.2 — 같은 메일 알림이 10분 안에 다시 오면(수신 재알림·요약 갱신) 한 번만 처리한다
+        if (mailCheck.isMail) {
+            val signature = DuplicateGuard.rawHash(text)
+            val seenAt = recentMailNotices[signature]
+            if (seenAt != null && nowMillis - seenAt in 0..MAIL_DEDUPE_WINDOW_MS) {
+                return ProcessResult.Ignored("최근 처리한 메일 알림과 같은 내용")
+            }
+            recentMailNotices[signature] = nowMillis
+            if (recentMailNotices.size > MAX_RECENT_MAIL_NOTICES) {
+                recentMailNotices.entries.minByOrNull { it.value }?.let { recentMailNotices.remove(it.key) }
+            }
+        }
+
+        // 키워드 알림이 꺼져 있으면 포함 키워드를 쓰지 않고 날짜+시간 메시지만 대상으로 본다.
+        // v1.2 — 메일은 예약·마감 계열 키워드(마감·접수·신청·확정·발권 …)도 함께 본다.
+        val include = if (config.keywordAlertOn) {
+            if (mailCheck.isMail) {
+                (config.includeKeywords + MailNotificationFilter.SCHEDULE_KEYWORDS)
+                    .distinctBy { it.lowercase(Locale.ROOT) }
+            } else {
+                config.includeKeywords
+            }
+        } else emptyList()
         val filter = KeywordFilter.match(text, include, config.excludeKeywords)
         if (!filter.accepted) return ProcessResult.Ignored(filter.reason, filter.matchedKeyword)
 
@@ -108,7 +145,6 @@ class AutoPlanWorkflow(
             val enriched = runCatching { enricher.enrich(text, now) }.getOrNull()
             if (enriched != null) parsed = enriched
         }
-        val nowMillis = toMillis(now)
         val hash = DuplicateGuard.rawHash(text)
 
         if (parsed == null) {

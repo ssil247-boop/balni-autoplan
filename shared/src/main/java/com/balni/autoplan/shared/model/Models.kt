@@ -16,6 +16,10 @@ object MessageSources {
     const val LEGACY_SMS = "com.android.mms"
     const val NAVER_CALENDAR = "com.nhn.android.calendar"
     const val NAVER = "com.nhn.android.search"
+    /** v1.2 메일 감시 — 네이버 메일 앱 */
+    const val NAVER_MAIL = "com.nhn.android.mail"
+    /** v1.2 메일 감시 — 지메일 앱 */
+    const val GMAIL = "com.google.android.gm"
     const val SHARE = "share-sheet"
     const val MANUAL = "manual"
 
@@ -26,6 +30,8 @@ object MessageSources {
         LEGACY_SMS to "문자",
         NAVER_CALENDAR to "네이버 캘린더",
         NAVER to "네이버",
+        NAVER_MAIL to "네이버 메일",
+        GMAIL to "지메일",
         SHARE to "공유 시트",
         MANUAL to "직접 입력"
     )

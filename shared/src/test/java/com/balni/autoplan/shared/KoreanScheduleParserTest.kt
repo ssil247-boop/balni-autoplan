@@ -261,4 +261,15 @@ class KoreanScheduleParserTest {
         assertEquals("종로", p.location)
         assertEquals("모임", p.title)
     }
+
+    @Test
+    fun `v1_2 메일에서 흔한 점과 하이픈 날짜 형식`() {
+        val dot = parse("예약 확정 안내\n2026.12.22 (화) 14:00\n장소: 서울 강남구")!!
+        assertEquals(LocalDateTime.of(2026, 12, 22, 14, 0), dot.start)
+        assertEquals("서울 강남구", dot.location)
+        val dash = parse("2026-12-25 10:30 병원 정기검진")!!
+        assertEquals(LocalDateTime.of(2026, 12, 25, 10, 30), dash.start)
+        assertTrue(KoreanScheduleParser.hasDate("2026.12.22 화요일 오후 2시"))
+        assertFalse(KoreanScheduleParser.hasDate("010-1234-5678"))
+    }
 }

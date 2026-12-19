@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.2 — 메인 우측 상단 ⚙ 버튼을 누르면 그 아래에 뜨는 둥근 흰색 드롭다운 팝업 메뉴.
+     딱 4줄: 📋 감시 목록 (앱·메일) · ⚙️ 권한 · 세부 설정 · 🔄 펌업 (업데이트) · ☕ 후원하기 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_popup_menu"
+    android:orientation="vertical"
+    android:paddingTop="6dp"
+    android:paddingBottom="6dp">
+
+    <TextView
+        android:id="@+id/menuWatch"
+        style="@style/PopupMenuItem"
+        android:text="@string/menu_watch" />
+
+    <TextView
+        android:id="@+id/menuDetail"
+        style="@style/PopupMenuItem"
+        android:text="@string/menu_detail" />
+
+    <TextView
+        android:id="@+id/menuUpdate"
+        style="@style/PopupMenuItem"
+        android:text="@string/menu_update" />
+
+    <TextView
+        android:id="@+id/menuSupport"
+        style="@style/PopupMenuItem"
+        android:text="@string/menu_support" />
+</LinearLayout>

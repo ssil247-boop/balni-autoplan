@@ -21,7 +21,7 @@ object SettingsPolicy {
 
     /** 감시할 앱을 하나 이상 골랐는가 — 모두 해제한 상태는 저장하지 않는다 */
     fun canSaveWatchedApps(selection: AppSourceFilter.Selection): Boolean =
-        selection.kakao || selection.sms || selection.naverCalendar || selection.naver || selection.allApps
+        selection.allApps || AppSourceFilter.Source.values().any { selection.isOn(it) }
 
     /** 화면의 체크박스 선택을 저장 문자열로 — 하나도 없으면 null */
     fun watchedAppsToStore(selection: AppSourceFilter.Selection): String? =

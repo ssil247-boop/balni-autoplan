@@ -1,5 +1,18 @@
 # 변경 이력
 
+## v1.2 (versionCode 3) — 2026-12-19
+
+심플 메인 + ⚙ 둥근 드롭다운 팝업(부동산 급매 v1.17 · 내비 v4.4 와 같은 공식), 감시목록에 메일(네이버 메일 · 지메일) 추가, 공통 안전장치.
+
+### 추가·개선
+- **심플 메인 + ⚙ 드롭다운**: 헤더(`Balni 오토플랜` + `● 감시 중 · 앱 6개 · 메일 포함` + 우측 상단 ⚙️, edge-to-edge 인셋) · 감시 카드(자동 감시 ON/OFF + 감시 요약 1줄 `앱 6개 · 메일 포함` + 마지막 처리 상태) · 감지된 일정(확인 대기 `[등록]`/`[무시]`, 등록 내역 `[실행취소]`/`[캘린더 열기]`). ⚙ → 둥근 흰색 PopupWindow 4줄: 📋 감시 목록 (앱·메일) · ⚙️ 권한 · 세부 설정 · 🔄 펌업 (업데이트) · ☕ 후원하기.
+- **`SettingsActivity` 4개 패널**(부동산 급매 v1.17 과 같은 방식): 📋 감시 목록(앱·메일 체크박스 + `[설정 저장]`) · ⚙️ 권한 · 세부 설정(권한·안경 연결·키워드 알림·대상 캘린더·등록 방식·직접 입력/공유 테스트·Gemini 키·자가 크래시 기록) · 🔄 펌업 (업데이트) · ☕ 후원하기. v1.1 의 모든 기능·`[설정 저장]` 유지.
+- **메일 감시**: `AppSourceFilter` 에 네이버 메일(`com.nhn.android.mail`) · 지메일(`com.google.android.gm`) 추가, 기본 감시 목록에 포함(`kakao,sms,naver_calendar,naver,naver_mail,gmail`). v1.1 기본값은 자동 마이그레이션. `MailNotificationFilter` — 광고·프로모션 필터, 요약·인증·보안 알림 필터, 예약/마감 키워드(예약·마감·접수·신청·확정·발권·체크인 …), 10분 내 같은 메일 알림 중복 차단. `KoreanScheduleParser` 에 점·하이픈 날짜(`2026.12.22` · `2026-12-22`) 추가.
+- **공통 안전장치**: `CrashRecorder`(phone, `filesDir/crash_log.txt` 최대 96KB — 다음 실행 안내 · 세부 설정에서 보기/지우기) · `GlassesLinkService.onTimeout` 안전 종료 · `AutoPlanNotificationListenerService.onTimeout`/`onListenerDisconnected` 예외 방어 · 전경 승격 실패·작업 스레드 예외 방어 · `EdgeInsetPolicy` edge-to-edge 인셋.
+- 예상화면 `screenshots/preview_phone_v1_2_main.png`, `screenshots/preview_phone_v1_2_settings.png` (`tools/render_preview.py`).
+- 단위·시뮬레이션 테스트 **141개**(shared 115 · phone 21 · glasses 5) 전수 통과 — `MailNotificationFilterTest` 12 · `V12SimpleUiTest` 7 · `AppSourceFilterTest` 8 · `KoreanScheduleParserTest` +1.
+- 릴리스 자산 `BalniAutoPlan-Phone-v1.2.apk`, `BalniAutoPlan-Glasses-v1.2.apk`, `sha256.txt` (`apk-latest` 릴리스의 v1.1 자산은 v1.2 로 교체). 폰·안경 모두 versionCode 3 · versionName 1.2 (안경 HUD 화면 구성은 v1.1 과 같음).
+
 ## v1.1 (versionCode 2) — 2026-12-18
 
 명시적 설정 저장·자동 감시 버튼, 자동 펌업 강화, 카카오페이 후원 카드.

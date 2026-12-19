@@ -26,10 +26,34 @@ class AutoPlanNotificationListenerService : NotificationListenerService() {
 
     override fun onListenerConnected() {
         super.onListenerConnected()
-        Log.i(TAG, "알림 접근 연결됨")
-        // 프로세스가 다시 뜬 경우에도 켜 둔 안경 연결이 살아나게 한다
-        if (AutoPlanRuntime.prefs.glassesLinkOn && !AutoPlanRuntime.glassesLink.isRunning) {
-            GlassesLinkService.start(this)
+        try {
+            Log.i(TAG, "알림 접근 연결됨")
+            // 프로세스가 다시 뜬 경우에도 켜 둔 안경 연결이 살아나게 한다
+            if (AutoPlanRuntime.prefs.glassesLinkOn && !AutoPlanRuntime.glassesLink.isRunning) {
+                GlassesLinkService.start(this)
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "onListenerConnected 처리 오류: ${e.message}")
+        }
+    }
+
+    override fun onListenerDisconnected() {
+        try {
+            super.onListenerDisconnected()
+        } catch (e: Exception) {
+            Log.w(TAG, "onListenerDisconnected 처리 오류: ${e.message}")
+        }
+    }
+
+    /**
+     * v1.2 — targetSdk 36(Android 15+)에서 시스템이 리스너 정리를 요청하면 예외 없이 안전하게 끝난다.
+     */
+    override fun onTimeout(startId: Int) {
+        Log.w(TAG, "알림 리스너 onTimeout(startId=$startId) — 안전하게 종료")
+        try {
+            stopSelf()
+        } catch (e: Exception) {
+            Log.w(TAG, "onTimeout 정리 실패: ${e.message}")
         }
     }
 

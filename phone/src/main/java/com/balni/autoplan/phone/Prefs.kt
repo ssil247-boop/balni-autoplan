@@ -34,9 +34,15 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("keyword_alert_on", true)
         set(value) { sp.edit().putBoolean("keyword_alert_on", value).apply() }
 
-    /** 감시할 앱 선택 — `kakao,sms,naver_calendar,naver` (기본: 카톡·문자·네이버 캘린더·네이버) */
+    /** 감시할 앱 선택 — `kakao,sms,naver_calendar,naver,naver_mail,gmail` (기본: 여섯 소스 · 메일 포함) */
     var watchedApps: String
-        get() = sp.getString("watched_apps", AppSourceFilter.DEFAULT_KEY) ?: AppSourceFilter.DEFAULT_KEY
+        get() {
+            val stored = sp.getString("watched_apps", null) ?: return AppSourceFilter.DEFAULT_KEY
+            // v1.1 기본 목록을 저장해 둔 경우 v1.2 기본값(메일 추가)으로 올린다
+            val migrated = AppSourceFilter.migrateLegacyKey(stored) ?: stored
+            if (migrated != stored) sp.edit().putString("watched_apps", migrated).apply()
+            return migrated
+        }
         set(value) { sp.edit().putString("watched_apps", value).apply() }
 
     /** 포함 키워드 입력란 원문 — 비어 있으면 날짜+시간이 있는 모든 메시지가 대상 */

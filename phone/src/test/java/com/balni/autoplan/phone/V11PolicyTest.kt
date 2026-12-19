@@ -54,20 +54,37 @@ class V11PolicyTest {
 
     @Test
     fun `감시할 앱은 하나 이상 골라야 저장되고 고른 앱만 저장 문자열이 된다`() {
-        val allOff = AppSourceFilter.Selection(false, false, false, false, false)
+        val allOff = AppSourceFilter.Selection(
+            kakao = false, sms = false, naverCalendar = false, naver = false,
+            naverMail = false, gmail = false, allApps = false
+        )
         assertFalse(SettingsPolicy.canSaveWatchedApps(allOff))
         assertNull(SettingsPolicy.watchedAppsToStore(allOff))
 
         val default = AppSourceFilter.DEFAULT
         assertTrue(SettingsPolicy.canSaveWatchedApps(default))
-        assertEquals("kakao,sms,naver_calendar,naver", SettingsPolicy.watchedAppsToStore(default))
+        assertEquals("kakao,sms,naver_calendar,naver,naver_mail,gmail", SettingsPolicy.watchedAppsToStore(default))
 
-        val allApps = AppSourceFilter.Selection(false, false, false, false, true)
+        val allApps = AppSourceFilter.Selection(
+            kakao = false, sms = false, naverCalendar = false, naver = false,
+            naverMail = false, gmail = false, allApps = true
+        )
         assertTrue(SettingsPolicy.canSaveWatchedApps(allApps))
         assertEquals("all", SettingsPolicy.watchedAppsToStore(allApps))
 
-        val kakaoOnly = AppSourceFilter.Selection(true, false, false, false, false)
+        val kakaoOnly = AppSourceFilter.Selection(
+            kakao = true, sms = false, naverCalendar = false, naver = false,
+            naverMail = false, gmail = false, allApps = false
+        )
         assertEquals("kakao", SettingsPolicy.watchedAppsToStore(kakaoOnly))
+
+        // v1.2 — 메일만 골라도 저장된다
+        val mailOnly = AppSourceFilter.Selection(
+            kakao = false, sms = false, naverCalendar = false, naver = false,
+            naverMail = true, gmail = true, allApps = false
+        )
+        assertTrue(SettingsPolicy.canSaveWatchedApps(mailOnly))
+        assertEquals("naver_mail,gmail", SettingsPolicy.watchedAppsToStore(mailOnly))
     }
 
     @Test
@@ -76,10 +93,15 @@ class V11PolicyTest {
         assertFalse(SettingsPolicy.canSaveCalendar(0L))
         assertFalse(SettingsPolicy.canSaveCalendar(-1L))
         // 저장 문자열은 다시 읽어도 같은 선택
-        val stored = SettingsPolicy.watchedAppsToStore(AppSourceFilter.Selection(true, false, true, false, false))!!
+        val stored = SettingsPolicy.watchedAppsToStore(
+            AppSourceFilter.Selection(
+                kakao = true, sms = false, naverCalendar = true, naver = false,
+                naverMail = false, gmail = false, allApps = false
+            )
+        )!!
         val parsed = AppSourceFilter.parse(stored)
         assertTrue(parsed.kakao && parsed.naverCalendar)
-        assertFalse(parsed.sms || parsed.naver || parsed.allApps)
+        assertFalse(parsed.sms || parsed.naver || parsed.naverMail || parsed.gmail || parsed.allApps)
     }
 
     // ── 후원 링크·금액 선택 ─────────────────────────────────────────

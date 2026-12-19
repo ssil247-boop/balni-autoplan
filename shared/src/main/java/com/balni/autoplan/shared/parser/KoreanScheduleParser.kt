@@ -31,6 +31,10 @@ object KoreanScheduleParser {
     private val DATE_SLASH = Regex(
         """(?<![\d/])(\d{1,2})\s*/\s*(\d{1,2})(?![\d/])(?:\s*\(\s*[월화수목금토일]요?일?\s*\))?"""
     )
+    /** v1.2 — 메일에서 흔한 `2026.12.22` · `2026-12-22` · `2026. 12. 22. (화)` 형식 (4자리 연도 필수) */
+    private val DATE_YMD_DOT = Regex(
+        """(?<!\d)(\d{4})\s*[.\-]\s*(\d{1,2})\s*[.\-]\s*(\d{1,2})(?!\d)(?:\s*\(?\s*[월화수목금토일]요?일?\s*\)?)?"""
+    )
     private val WEEKDAY_REL = Regex("""(이번\s*주|이번주|다음\s*주|다음주|차주)?\s*([월화수목금토일])\s*요일""")
     private val WEEKEND_REL = Regex("""(이번\s*주\s*주말|이번\s*주말|다음\s*주\s*주말|다음\s*주말|주말)""")
     private val DATE_REL = Regex("""(오늘|내일|모레|글피)""")
@@ -240,6 +244,15 @@ object KoreanScheduleParser {
                 }
             }.getOrNull() ?: continue
             hits.add(DateHit(date, m.range.first, m.range.last + 1, m.value.trim(), 5))
+        }
+
+        for (m in DATE_YMD_DOT.findAll(text)) {
+            val year = m.groups[1]?.value?.toIntOrNull() ?: continue
+            val month = m.groups[2]?.value?.toIntOrNull() ?: continue
+            val day = m.groups[3]?.value?.toIntOrNull() ?: continue
+            if (month !in 1..12 || day !in 1..31) continue
+            val date = runCatching { LocalDate.of(year, month, day) }.getOrNull() ?: continue
+            hits.add(DateHit(date, m.range.first, m.range.last + 1, m.value.trim(), 6))
         }
 
         for (m in DATE_SLASH.findAll(text)) {

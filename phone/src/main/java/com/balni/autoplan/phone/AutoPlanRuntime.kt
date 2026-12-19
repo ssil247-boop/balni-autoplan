@@ -121,15 +121,26 @@ object AutoPlanRuntime {
     /** 알림 리스너·공유 시트·직접 입력이 모두 부르는 입구 (작업 스레드에서 실행). */
     fun handleIncoming(envelope: MessageEnvelope) {
         executor.execute {
-            reloadConfig()
-            ensureDefaultCalendarOnWorker()
-            val result = workflow.onMessage(envelope, now())
-            persistState()
-            notifyUser(result)
-            val notice = describe(result)
-            prefs.lastStatus = notice
-            Log.i(TAG, "수신(${envelope.packageName}) → $notice")
-            notifyChanged()
+            try {
+                reloadConfig()
+                ensureDefaultCalendarOnWorker()
+                val result = workflow.onMessage(envelope, now())
+                persistState()
+                notifyUser(result)
+                val notice = describe(result)
+                prefs.lastStatus = notice
+                Log.i(TAG, "수신(${envelope.packageName}) → $notice")
+                notifyChanged()
+            } catch (e: Throwable) {
+                // v1.2 백그라운드 예외 방어 — 작업 스레드 예외로 앱이 죽지 않게 기록하고 상태만 남긴다
+                Log.w(TAG, "수신 처리 오류: ${e.message}", e)
+                CrashRecorder.append(context, Thread.currentThread().name, e)
+                try {
+                    prefs.lastStatus = "처리 오류 · ${e.message ?: e.javaClass.simpleName}"
+                    notifyChanged()
+                } catch (_: Throwable) {
+                }
+            }
         }
     }
 
@@ -145,13 +156,18 @@ object AutoPlanRuntime {
 
     fun confirmPending(id: String) {
         executor.execute {
-            reloadConfig()
-            ensureDefaultCalendarOnWorker()
-            val result = workflow.confirmPending(id, now())
-            persistState()
-            notifyUser(result)
-            prefs.lastStatus = describe(result)
-            notifyChanged()
+            try {
+                reloadConfig()
+                ensureDefaultCalendarOnWorker()
+                val result = workflow.confirmPending(id, now())
+                persistState()
+                notifyUser(result)
+                prefs.lastStatus = describe(result)
+                notifyChanged()
+            } catch (e: Throwable) {
+                Log.w(TAG, "확인 대기 등록 오류: ${e.message}", e)
+                CrashRecorder.append(context, Thread.currentThread().name, e)
+            }
         }
     }
 
@@ -164,15 +180,20 @@ object AutoPlanRuntime {
 
     fun undo(id: String) {
         executor.execute {
-            reloadConfig()
-            val ok = workflow.undo(id)
-            persistState()
-            val target = workflow.history.firstOrNull { it.id == id }
-            prefs.lastStatus = when {
-                ok && target != null -> "실행취소 · 「${target.title}」 캘린더에서 지웠습니다"
-                else -> "실행취소하지 못했습니다 — 캘린더 권한·일정 상태를 확인해 주세요"
+            try {
+                reloadConfig()
+                val ok = workflow.undo(id)
+                persistState()
+                val target = workflow.history.firstOrNull { it.id == id }
+                prefs.lastStatus = when {
+                    ok && target != null -> "실행취소 · 「${target.title}」 캘린더에서 지웠습니다"
+                    else -> "실행취소하지 못했습니다 — 캘린더 권한·일정 상태를 확인해 주세요"
+                }
+                notifyChanged()
+            } catch (e: Throwable) {
+                Log.w(TAG, "실행취소 오류: ${e.message}", e)
+                CrashRecorder.append(context, Thread.currentThread().name, e)
             }
-            notifyChanged()
         }
     }
 

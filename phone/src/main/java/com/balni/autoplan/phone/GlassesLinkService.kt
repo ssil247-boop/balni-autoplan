@@ -62,14 +62,27 @@ class GlassesLinkService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        AutoPlanRuntime.init(this)
-        if (!AutoPlanRuntime.prefs.glassesLinkOn) {
+        try {
+            AutoPlanRuntime.init(this)
+            if (!AutoPlanRuntime.prefs.glassesLinkOn) {
+                stopSelf()
+                return START_NOT_STICKY
+            }
+            try {
+                startForeground(NOTIFICATION_ID, buildNotification())
+            } catch (e: Exception) {
+                // Android 12+ 백그라운드 시작 제한 등으로 전경 승격이 막히면 앱을 죽이지 않고 조용히 종료한다
+                Log.w(TAG, "포그라운드 전환 실패 — 서비스 종료: ${e.message}")
+                stopSelf()
+                return START_NOT_STICKY
+            }
+            AutoPlanRuntime.onLinkServiceStarted(this)
+            return START_STICKY
+        } catch (e: Exception) {
+            Log.w(TAG, "서비스 시작 처리 오류: ${e.message}")
             stopSelf()
             return START_NOT_STICKY
         }
-        startForeground(NOTIFICATION_ID, buildNotification())
-        AutoPlanRuntime.onLinkServiceStarted(this)
-        return START_STICKY
     }
 
     private fun createChannel() {
@@ -117,6 +130,30 @@ class GlassesLinkService : Service() {
         instance = null
         AutoPlanRuntime.onLinkServiceStopped()
         super.onDestroy()
+    }
+
+    /**
+     * v1.2 — 포그라운드 서비스 시간 초과(onTimeout) — Android 15+ 에서 시스템이 정리를 요청하면
+     * 예외 없이 안전하게 종료한다(전경 알림 반납 · 블루투스 서버 정리).
+     */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        Log.w(TAG, "포그라운드 서비스 onTimeout(startId=$startId, type=$fgsType) — 안전 종료")
+        try {
+            AutoPlanRuntime.onLinkServiceStopped()
+            stopForegroundCompat()
+            stopSelf()
+        } catch (e: Exception) {
+            Log.w(TAG, "onTimeout 정리 실패: ${e.message}")
+            try { stopSelf() } catch (_: Exception) {}
+        }
+    }
+
+    private fun stopForegroundCompat() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) stopForeground(STOP_FOREGROUND_REMOVE)
+            else @Suppress("DEPRECATION") stopForeground(true)
+        } catch (_: Exception) {
+        }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null

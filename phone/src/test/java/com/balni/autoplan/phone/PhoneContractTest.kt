@@ -34,7 +34,10 @@ class PhoneContractTest {
     @Test
     fun `기본 포함 키워드와 감시 앱 기본값`() {
         assertEquals("생일, 약속, 모임, 예약", Prefs.DEFAULT_INCLUDE_KEYWORDS)
-        assertEquals("kakao,sms,naver_calendar,naver", com.balni.autoplan.shared.filter.AppSourceFilter.DEFAULT_KEY)
+        assertEquals(
+            "kakao,sms,naver_calendar,naver,naver_mail,gmail",
+            com.balni.autoplan.shared.filter.AppSourceFilter.DEFAULT_KEY
+        )
     }
 
     @Test

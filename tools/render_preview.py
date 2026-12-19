@@ -484,7 +484,399 @@ def build_phone_preview():
     return out
 
 
+
+
+
+# ═══════════════════════════ v1.2 심플 메인 + ⚙ 드롭다운 ═══════════════════════════
+
+import math
+
+V12_OUT_REPO = os.path.join(BASE, "screenshots")
+V12_WATCH_SUMMARY = "감시: 앱 6개 · 메일 포함"
+V12_WATCH_DETAIL = "감시 대상: 카카오톡 · 문자 · 네이버 캘린더 · 네이버 · 네이버 메일 · 지메일"
+V12_MENU = [("📋", "감시 목록 (앱·메일)"), ("⚙️", "권한 · 세부 설정"), ("🔄", "펌업 (업데이트)"), ("☕", "후원하기")]
+
+
+def _gear(d, cx, cy, r, color, hole):
+    """톱니바퀴 아이콘 — ic_settings.xml 흉내"""
+    for i in range(8):
+        ang = math.pi * i / 4
+        x1, y1 = cx + math.cos(ang) * (r * 0.82), cy + math.sin(ang) * (r * 0.82)
+        x2, y2 = cx + math.cos(ang) * (r * 1.32), cy + math.sin(ang) * (r * 1.32)
+        d.line([x1, y1, x2, y2], fill=color, width=max(4, int(r * 0.42)))
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=color)
+    hr = r * 0.44
+    d.ellipse([cx - hr, cy - hr, cx + hr, cy + hr], fill=hole)
+
+
+def _arrow_back(d, cx, cy, size, color):
+    d.line([cx + size * 0.55, cy, cx - size * 0.45, cy], fill=color, width=6)
+    d.line([cx - size * 0.05, cy - size * 0.5, cx - size * 0.55, cy, cx - size * 0.05, cy + size * 0.5], fill=color, width=6)
+
+
+def _emoji_img(ch, size):
+    """NotoColorEmoji 로 그린 이모지를 size 로 줄여 RGBA 이미지로 돌려준다."""
+    try:
+        f = ImageFont.truetype("/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf", 109)
+        canvas = Image.new("RGBA", (170, 170), (0, 0, 0, 0))
+        ImageDraw.Draw(canvas).text((14, 10), ch, font=f, embedded_color=True)
+        bbox = canvas.getbbox()
+        if bbox is None:
+            return None
+        return canvas.crop(bbox).resize((size, size), Image.LANCZOS)
+    except Exception:
+        return None
+
+
+def _v12_outline_btn(d, x, y, w, h, label, size=32, color=PRIMARY, radius=22):
+    rounded(d, [x, y, x + w, y + h], radius=radius, fill=SURFACE, outline=color, width=2)
+    fnt = font(size)
+    tw = d.textlength(label, font=fnt)
+    d.text((x + (w - tw) / 2, y + (h - size) / 2 - 2), label, font=fnt, fill=color)
+
+
+def _v12_fill_btn(d, x, y, w, h, label, fill, size=34, color="#FFFFFF", radius=24):
+    rounded(d, [x, y, x + w, y + h], radius=radius, fill=fill)
+    fnt = font(size)
+    tw = d.textlength(label, font=fnt)
+    d.text((x + (w - tw) / 2, y + (h - size) / 2 - 2), label, font=fnt, fill=color)
+
+
+def _v12_checkbox(d, x, y, label, checked=True):
+    fnt = font(sp(14))
+    box = 42
+    bx, by = x, y + 4
+    rounded(d, [bx, by, bx + box, by + box], radius=8,
+            fill=PRIMARY if checked else SURFACE,
+            outline=PRIMARY if checked else DIVIDER, width=2)
+    if checked:
+        d.line([(bx + 9, by + 22), (bx + 18, by + 31), (bx + 33, by + 12)], fill="#FFFFFF", width=5)
+    d.text((bx + box + 18, y), label, font=fnt, fill=TEXT)
+    return y + box + 16
+
+
+def _v12_inner_card(canvas, d, x, y, w, lines, buttons=None):
+    """감지된 일정 카드 안쪽 작은 카드 — 줄 목록 + (선택) 버튼 두 개."""
+    pad = 30
+    fnts = []
+    heights = []
+    for text, size, color, bold in lines:
+        f = font(sp(size))
+        wrapped = wrap_to_width(d, text, f, w - pad * 2)
+        fnts.append((wrapped, f, color, bold))
+        heights.append((int(sp(size) * 1.38) * len(wrapped)))
+    h = pad + sum(heights) + (pad + 76 if buttons else pad)
+    rounded(d, [x, y, x + w, y + h], radius=28, fill=INPUT, outline=DIVIDER)
+    cy = y + pad
+    for (wrapped, f, color, bold), hh in zip(fnts, heights):
+        for ln in wrapped:
+            if bold:
+                draw_bold(d, (x + pad, cy), ln, f, color)
+            else:
+                d.text((x + pad, cy), ln, font=f, fill=color)
+            cy += int(sp(13) * 1.38) if f else 30
+        # 마지막 줄 높이는 대략 맞춘다
+        cy = y + pad + sum(hh0 for hh0 in heights[:fnts.index((wrapped, f, color, bold)) + 1])
+    if buttons:
+        by = y + h - pad - 68
+        bw = (w - pad * 2 - 14) / 2
+        _v12_outline_btn(d, x + pad, by, bw, 68, buttons[0], size=28, radius=18)
+        _v12_fill_btn(d, x + pad + bw + 14, by, bw, 68, buttons[1], PRIMARY, size=28, radius=18)
+    return y + h + 10
+
+
+def _draw_v12_main():
+    """v1.2 심플 메인 — 헤더(⚙) · 자동 감시 + 감시 요약 1줄 · 감지된 일정. (img, ⚙ 좌표)"""
+    W = 1080
+    pad = 36
+    img = Image.new("RGB", (W, 4600), BG)
+    d = ImageDraw.Draw(img)
+
+    # 상태 바
+    d.rectangle([0, 0, W, 64], fill=SURFACE)
+    d.text((36, 18), "9:41", font=font(28), fill=TEXT)
+    d.text((W - 190, 18), "Wi-Fi  5G  ▮", font=font(26), fill=TEXT)
+
+    # 헤더: Balni 오토플랜 + 한 줄 상태 + 우측 상단 ⚙
+    hy = 86
+    draw_bold(d, (pad, hy), "Balni 오토플랜", font(62), TEXT)
+    d.text((pad, hy + 84), "● 감시 중 · 앱 6개 · 메일 포함", font=font(33), fill=PRIMARY)
+    gb = 112
+    gx0, gy0 = W - pad - gb, hy + 6
+    rounded(d, [gx0, gy0, gx0 + gb, gy0 + gb], radius=26, fill=SURFACE, outline=DIVIDER, width=2)
+    _gear(d, gx0 + gb / 2, gy0 + gb / 2, 28, PRIMARY, SURFACE)
+    y = hy + 84 + 46 + 26
+
+    cx = pad + 34
+    cw = W - 2 * (pad + 34)
+
+    def card(y0, h):
+        rounded(d, [pad, y0, W - pad, y0 + h], radius=28, fill=SURFACE, outline=DIVIDER)
+
+    # ① 자동 감시
+    note_text = ("메일 알림(네이버 메일 · 지메일)은 제목·본문에서 날짜·시간·장소와 예약·마감 키워드를 찾고, "
+                 "광고·프로모션·요약·인증 알림은 건너뜁니다. 감시 목록·권한·설정은 오른쪽 위 설정 버튼에 있습니다.")
+    note_lines = wrap_to_width(d, note_text, font(30), cw)
+    detail_lines = wrap_to_width(d, V12_WATCH_DETAIL, font(29), cw)
+    ch = 34 + 44 + 8 + 40 + 18 + 118 + 18 + 62 + 12 + len(detail_lines) * 40 + 16 + 34 + len(note_lines) * 40 + 34
+    card(y, ch)
+    cy = y + 34
+    draw_bold(d, (cx, cy), "자동 감시", font(46), TEXT)
+    cy += 54
+    draw_bold(d, (cx, cy), "● 자동 감시: 켜짐 — 알림을 읽어 일정·키워드를 찾습니다", font(38), PRIMARY)
+    cy += 40 + 18
+    _v12_fill_btn(d, cx, cy, cw, 118, "자동 감시 중지", STOP, size=38)
+    cy += 118 + 18
+    rounded(d, [cx, cy, cx + cw, cy + 62], radius=20, fill=IMPUT_FIX, outline=DIVIDER)
+    d.text((cx + 20, cy + 14), V12_WATCH_SUMMARY, font=font(34), fill=PRIMARY_DARK)
+    cy += 62 + 12
+    for ln in detail_lines:
+        d.text((cx, cy), ln, font=font(29), fill=DIM)
+        cy += 40
+    cy += 16
+    d.text((cx, cy), "등록 완료 · 「치과 예약」 2026.12.19 (토) 15:00~16:00 · 안경 전송", font=font(30), fill=DIM)
+    cy += 34 + 8
+    for ln in note_lines:
+        d.text((cx, cy), ln, font=font(30), fill=DIM)
+        cy += 40
+    y += ch + 28
+
+    # ② 감지된 일정
+    inner_x = cx + 29
+    inner_w = cw - 58
+    pending_lines = [
+        ("미용실 예약", 15.5, TEXT, True),
+        ("2026.12.23 (수) 11:00~12:00", 12.5, PRIMARY_DARK, False),
+        ("매칭 키워드: 예약", 12, DIM, False),
+        ("장소: 서울 강남구", 12, DIM, False),
+        ("출처: 네이버 메일", 12, DIM, False),
+    ]
+    hist1_lines = [
+        ("치과 예약", 15.5, TEXT, True),
+        ("2026.12.19 (토) 15:00~16:00", 12.5, PRIMARY_DARK, False),
+        ("장소: 강남역 3번 출구", 12, DIM, False),
+        ("매칭 키워드: 예약", 12, DIM, False),
+        ("출처: 카카오톡 · 캘린더: ssil247@gmail.com · 내 캘린더", 12, DIM, False),
+    ]
+    hist2_lines = [
+        ("○○호텔 예약 확정", 15.5, TEXT, True),
+        ("2026.12.22 (화) 14:00~15:00", 12.5, PRIMARY_DARK, False),
+        ("매칭 키워드: 예약", 12, DIM, False),
+        ("출처: 지메일 · 캘린더: ssil247@gmail.com · 내 캘린더", 12, DIM, False),
+    ]
+
+    # 높이를 미리 계산한다
+    def inner_h(lines, buttons):
+        total = 30
+        for text, size, _, _ in lines:
+            total += int(sp(size) * 1.38) * len(wrap_to_width(d, text, font(sp(size)), inner_w - 60))
+        total += 30
+        if buttons:
+            total += 76
+        return total
+
+    h_pending = inner_h(pending_lines, True)
+    h_hist1 = inner_h(hist1_lines, True)
+    h_hist2 = inner_h(hist2_lines, True)
+    ch2 = 34 + 44 + 8 + 34 + 8 + 44 + 10 + h_pending + 12 + 44 + 10 + h_hist1 + 10 + h_hist2 + 16 + 34
+    card(y, ch2)
+    cy = y + 34
+    draw_bold(d, (cx, cy), "감지된 일정", font(46), TEXT)
+    cy += 54
+    d.text((cx, cy), "확인 대기 1건 · 등록 내역 2건 · 감시 앱 6개 · 메일 포함", font=font(30), fill=DIM)
+    cy += 34 + 8
+    draw_bold(d, (cx, cy), "확인 대기 (1)", font(36), PRIMARY)
+    cy += 44 + 10
+    cy = _v12_inner_card_wrap(d, inner_x, cy, inner_w, pending_lines, ("무시", "등록")) + 12
+    draw_bold(d, (cx, cy), "등록 내역 (최근 2건)", font(36), TEXT)
+    cy += 44 + 10
+    cy = _v12_inner_card_wrap(d, inner_x, cy, inner_w, hist1_lines, ("실행취소", "캘린더 열기")) + 10
+    cy = _v12_inner_card_wrap(d, inner_x, cy, inner_w, hist2_lines, ("실행취소", "캘린더 열기")) + 16
+    y += ch2 + 24
+
+    img = img.crop((0, 0, W, int(y)))
+    return img, (gx0, gy0, gb)
+
+
+IMPUT_FIX = "#F9FAFB"
+
+
+def _v12_inner_card_wrap(d, x, y, w, lines, buttons=None):
+    pad = 30
+    total = pad
+    measured = []
+    for text, size, color, bold in lines:
+        f = font(sp(size))
+        wrapped = wrap_to_width(d, text, f, w - pad * 2)
+        step = int(sp(size) * 1.42)
+        measured.append((wrapped, f, color, bold, step))
+        total += step * len(wrapped)
+    total += pad + (76 if buttons else 0)
+    rounded(d, [x, y, x + w, y + total], radius=28, fill=INPUT, outline=DIVIDER)
+    cy = y + pad
+    for wrapped, f, color, bold, step in measured:
+        for ln in wrapped:
+            if bold:
+                draw_bold(d, (x + pad, cy), ln, f, color)
+            else:
+                d.text((x + pad, cy), ln, font=f, fill=color)
+            cy += step
+    if buttons:
+        by = y + total - pad - 68
+        bw = (w - pad * 2 - 14) / 2
+        _v12_outline_btn(d, x + pad, by, bw, 68, buttons[0], size=28, radius=18)
+        _v12_fill_btn(d, x + pad + bw + 14, by, bw, 68, buttons[1], PRIMARY, size=28, radius=18)
+    return y + total
+
+
+def _draw_v12_popup_over_main():
+    """v1.2 메인 위에 ⚙ 드롭다운 팝업 4줄을 띄운 합성 화면."""
+    from PIL import ImageFilter
+
+    main_img, (gx0, gy0, gb) = _draw_v12_main()
+    W, H = main_img.size
+    img = main_img.convert("RGBA")
+
+    pw, rh, pad_v = 660, 138, 16
+    ph = pad_v * 2 + rh * 4
+    right = W - 36
+    left = right - pw
+    top = gy0 + gb + 16
+
+    shadow = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    sd = ImageDraw.Draw(shadow)
+    sd.rounded_rectangle([left, top + 12, left + pw, top + 12 + ph], radius=40, fill=(0, 0, 0, 72))
+    shadow = shadow.filter(ImageFilter.GaussianBlur(18))
+    img = Image.alpha_composite(img, shadow)
+
+    d = ImageDraw.Draw(img)
+    rounded(d, [left, top, left + pw, top + ph], radius=40, fill=SURFACE)
+    d.rounded_rectangle([left, top, left + pw, top + ph], radius=40, outline="#ECEFF1", width=2)
+
+    f_row = font(40)
+    for i, (emoji, label) in enumerate(V12_MENU):
+        ry = top + pad_v + i * rh
+        mid = ry + rh / 2
+        em = _emoji_img(emoji, 46)
+        tx = left + 46
+        if em is not None:
+            img.paste(em, (int(tx), int(mid - 23)), em)
+        tx += 46 + 24
+        d.text((tx, mid - 26), label, font=f_row, fill=TEXT)
+    return img.convert("RGB")
+
+
+def _draw_v12_watch_screen():
+    """SettingsActivity PANEL_WATCH — 📋 감시 목록 (앱·메일) 화면."""
+    W = 1080
+    pad = 36
+    img = Image.new("RGB", (W, 3200), BG)
+    d = ImageDraw.Draw(img)
+
+    d.rectangle([0, 0, W, 64], fill=SURFACE)
+    d.text((36, 18), "9:41", font=font(28), fill=TEXT)
+    d.text((W - 190, 18), "Wi-Fi  5G  ▮", font=font(26), fill=TEXT)
+
+    hy = 82
+    bb = 104
+    rounded(d, [pad, hy, pad + bb, hy + bb], radius=24, fill=SURFACE, outline=DIVIDER, width=2)
+    _arrow_back(d, pad + bb / 2, hy + bb / 2, 40, TEXT)
+    em = _emoji_img("📋", 54)
+    tx = pad + bb + 26
+    if em is not None:
+        img.paste(em, (int(tx), int(hy + bb / 2 - 27)), em)
+    d.text((tx + 66, hy + 20), "감시 목록 (앱·메일)", font=font(48), fill=TEXT)
+
+    y = hy + bb + 26
+    cx = pad + 34
+    cw = W - 2 * (pad + 34)
+    items = [
+        ("카카오톡", True),
+        ("문자 (삼성 메시지 · 구글 메시지)", True),
+        ("네이버 캘린더", True),
+        ("네이버", True),
+        ("네이버 메일 (com.nhn.android.mail)", True),
+        ("지메일 (Gmail · com.google.android.gm)", True),
+        ("전체 앱 (모든 앱 알림)", False),
+    ]
+    note1 = ("체크한 앱의 알림만 읽습니다. `전체 앱`을 켜면 모든 앱 알림에서 키워드·일정을 찾습니다. "
+             "기본값: 카카오톡 · 문자 · 네이버 캘린더 · 네이버 · 네이버 메일 · 지메일.")
+    note2 = ("메일 알림은 제목·본문에서 날짜·시간·장소와 예약/마감 키워드를 찾습니다. 광고·프로모션(쿠폰·할인·특가·수신거부 …)·"
+             "요약·인증·보안 알림은 건너뛰고, 같은 메일 알림이 10분 안에 다시 오면 한 번만 처리합니다.")
+    n1 = wrap_to_width(d, note1, font(sp(12)), cw)
+    n2 = wrap_to_width(d, note2, font(sp(12)), cw)
+    total_h = 34 + 46 + 16 + len(items) * (42 + 16) + 4 + 40 + 16 + len(n1) * 40 + len(n2) * 40 + 16 + 92 + 10 + 40 + 34
+    rounded(d, [pad, y, W - pad, y + total_h], radius=28, fill=SURFACE, outline=DIVIDER)
+    cy = y + 34
+    draw_bold(d, (cx, cy), "감시 목록 (앱 · 메일)", font(46), TEXT)
+    cy += 46 + 16
+    for label, checked in items:
+        cy = _v12_checkbox(d, cx, cy, label, checked)
+    cy += 4
+    watch_lines = wrap_to_width(d, "감시 중: 카카오톡 · 문자 · 네이버 캘린더 · 네이버 · 네이버 메일 · 지메일 · 앱 6개 · 메일 포함",
+                                font(sp(12)), cw)
+    for ln in watch_lines:
+        d.text((cx, cy), ln, font=font(sp(12)), fill=PRIMARY_DARK)
+        cy += 38
+    cy += 16
+    for ln in n1:
+        d.text((cx, cy), ln, font=font(sp(12)), fill=DIM)
+        cy += 38
+    cy += 8
+    for ln in n2:
+        d.text((cx, cy), ln, font=font(sp(12)), fill=DIM)
+        cy += 38
+    cy += 16
+    _v12_fill_btn(d, cx, cy, cw, 92, "설정 저장", PRIMARY, size=34, radius=22)
+    cy += 92 + 12
+    draw_bold(d, (cx, cy), "✓ 설정이 저장되었습니다", font(sp(12.5)), PRIMARY)
+    cy += 34 + 34
+
+    img = img.crop((0, 0, W, int(y + total_h + 24)))
+    return img
+
+
+def build_v12_main_preview():
+    img, _ = _draw_v12_main()
+    out = os.path.join(OUT, "preview_phone_v1_2_main.png")
+    img.save(out)
+    os.makedirs(V12_OUT_REPO, exist_ok=True)
+    img.save(os.path.join(V12_OUT_REPO, "preview_phone_v1_2_main.png"))
+    return out
+
+
+def build_v12_settings_preview():
+    left_img = _draw_v12_popup_over_main()
+    right_img = _draw_v12_watch_screen()
+    pad, caption_h, gap = 36, 104, 36
+    W = pad * 2 + left_img.width + gap + right_img.width
+    top = pad + caption_h
+    H = top + max(left_img.height, right_img.height) + pad + 58
+    img = Image.new("RGB", (W, H), "#101214")
+    d = ImageDraw.Draw(img)
+    d.text((pad, 20), "Balni 오토플랜 v1.2 — 설정 드롭다운 4줄 · 감시 목록 (앱·메일)", font=font(30), fill="#FFFFFF")
+    d.text((pad, 64),
+           "왼쪽: 메인 우측 상단 톱니(설정) 버튼을 누르면 뜨는 둥근 흰색 팝업(감시 목록 · 권한 · 세부 설정 · 펌업 · 후원하기)  ·  "
+           "오른쪽: 감시 목록 화면(네이버 메일 · 지메일 추가)",
+           font=font(22), fill="#9AA3AE")
+    img.paste(left_img, (pad, top))
+    rx = pad + left_img.width + gap
+    img.paste(right_img, (rx, top))
+    d.rectangle([pad - 2, top - 2, pad + left_img.width + 1, top + left_img.height + 1], outline="#2A2F35")
+    d.rectangle([rx - 2, top - 2, rx + right_img.width + 1, top + right_img.height + 1], outline="#2A2F35")
+    d.text((pad, H - 44),
+           "메인 요약 1줄: 감시: 앱 6개 · 메일 포함  —  메일 감시 추가 · 광고/프로모션/요약/인증 필터 · 예약/마감 키워드",
+           font=font(22), fill="#9AA3AE")
+    out = os.path.join(OUT, "preview_phone_v1_2_settings.png")
+    img.save(out)
+    os.makedirs(V12_OUT_REPO, exist_ok=True)
+    img.save(os.path.join(V12_OUT_REPO, "preview_phone_v1_2_settings.png"))
+    return out
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     print(build_phone_preview())
     print(build_glasses_preview())
+    print(build_v12_main_preview())
+    print(build_v12_settings_preview())
