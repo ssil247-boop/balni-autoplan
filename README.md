@@ -159,8 +159,8 @@
 - **HUD 겹침 검사** — 요약·상세·대기·키워드 알림·긴 문구·오늘 목록 16건(외 N건) 모두 `HudOverlapChecker.check` 빈 결과.
 - **APK** — `aapt2 dump badging` → 폰·안경 둘 다 `versionCode='3' versionName='1.2'`, `targetSdkVersion:'36'` (`package: com.balni.autoplan.phone` / `com.balni.autoplan.glasses`), `apksigner` 인증서 SHA-256 `e1044484…7a8462` (기존 Balni 앱과 같은 debug 키).
 - **원격 재다운로드 검증** — `apk-latest` 릴리스에서 두 APK 와 `sha256.txt` 를 다시 받아 `sha256sum -c sha256.txt` OK.
-  - `BalniAutoPlan-Phone-v1.2.apk` — `185a429f12f15154dfd257a1f615fedaf686b87e727595bcf22bdf4a5a759f17`
-  - `BalniAutoPlan-Glasses-v1.2.apk` — `0ac6eb9d2e01b71bcf8555b9e9b084c0cb988199f0e4a43e680f4495117e007c`
+  - `BalniAutoPlan-Phone-v1.2.apk` — `6d16a16fcc148db20dbf351713420617c48b9d801689db89a6cb0cfeffa7905f`
+  - `BalniAutoPlan-Glasses-v1.2.apk` — `60703d33b138333ed348e955146f5bb85f5b045f7ab426b196ae824a95e410cd`
 - **APK dex 문구 확인** — `감시 목록 (앱·메일)` · `권한 · 세부 설정` · `펌업 (업데이트)` · `후원하기` · `com.nhn.android.mail` · `com.google.android.gm` · `메일 광고·프로모션` · `메일 요약·인증·보안 알림` · `CrashRecorder` · `crash_log.txt` · `onTimeout`
 - 실기기(성실님 휴대폰·로키드 안경) 동작은 직접 설치해 확인해야 합니다 — 여기서 확인한 것은 테스트·빌드·서명·릴리스 배포까지입니다.
 

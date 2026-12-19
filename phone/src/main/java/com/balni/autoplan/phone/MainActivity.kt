@@ -46,6 +46,10 @@ import java.util.Locale
  */
 class MainActivity : AppCompatActivity() {
 
+    companion object {
+        private const val KEY_LAST_CRASH_NOTICE = "last_crash_notice"
+    }
+
     private lateinit var scroll: ScrollView
     private lateinit var btnSettings: ImageButton
     private lateinit var tvHeaderStatus: TextView
@@ -499,12 +503,16 @@ class MainActivity : AppCompatActivity() {
         Toast.makeText(this, "공유한 글을 처리합니다…", Toast.LENGTH_SHORT).show()
     }
 
-    /** v1.2 — 지난 실행에서 예상치 못한 크래시가 있었다면 원인 요약을 한 번 보여 준다 (CrashRecorder) */
+    /** v1.2 — 지난 실행에서 예상치 못한 크래시가 있었다면 원인 요약을 한 번만 보여 준다 (CrashRecorder) */
     private fun showCrashNoticeIfAny() {
         try {
             val log = CrashRecorder.read(this)
             if (log.isBlank()) return
             val summary = CrashRecorder.summaryOf(log)
+            val signature = "${log.length}:${log.takeLast(64)}"
+            val sp = getSharedPreferences("balni_autoplan_prefs", MODE_PRIVATE)
+            if (sp.getString(KEY_LAST_CRASH_NOTICE, "") == signature) return
+            sp.edit().putString(KEY_LAST_CRASH_NOTICE, signature).apply()
             AlertDialog.Builder(this)
                 .setTitle("지난 실행에서 앱이 비정상 종료되었습니다")
                 .setMessage("$summary\n\n설정 → 권한 · 세부 설정 → 자가 크래시 기록에서 자세히 볼 수 있습니다.")

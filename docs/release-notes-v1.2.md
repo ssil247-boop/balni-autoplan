@@ -17,8 +17,8 @@ VERSION_NAME=1.2
 | `BalniAutoPlan-Glasses-v1.2.apk` | 로키드 안경 앱 — `com.balni.autoplan.glasses`, versionCode 3, versionName 1.2 |
 | `sha256.txt` | 두 APK 의 SHA-256 (앱이 내려받은 APK 를 이 값과 대조한 뒤에만 설치합니다) |
 
-- `BalniAutoPlan-Phone-v1.2.apk` — `185a429f12f15154dfd257a1f615fedaf686b87e727595bcf22bdf4a5a759f17`
-- `BalniAutoPlan-Glasses-v1.2.apk` — `0ac6eb9d2e01b71bcf8555b9e9b084c0cb988199f0e4a43e680f4495117e007c`
+- `BalniAutoPlan-Phone-v1.2.apk` — `6d16a16fcc148db20dbf351713420617c48b9d801689db89a6cb0cfeffa7905f`
+- `BalniAutoPlan-Glasses-v1.2.apk` — `60703d33b138333ed348e955146f5bb85f5b045f7ab426b196ae824a95e410cd`
 
 ## v1.2 변경 사항
 
