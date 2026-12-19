@@ -108,10 +108,54 @@ class AppSourceFilterTest {
             "kakao,sms,naver_calendar,naver,naver_mail,gmail",
             AppSourceFilter.migrateLegacyKey("kakao,sms,naver_calendar,naver")
         )
-        // 사용자가 직접 바꾼 조합과 전체 앱은 그대로 둔다
-        assertEquals("kakao,sms", AppSourceFilter.migrateLegacyKey("kakao,sms"))
+        // v1.3 — 기존 항목은 그대로 보존하고 빠진 메일 두 개만 뒤에 붙인다
+        assertEquals("kakao,sms,naver_mail,gmail", AppSourceFilter.migrateLegacyKey("kakao,sms"))
         assertEquals("all", AppSourceFilter.migrateLegacyKey("all"))
         assertNull(AppSourceFilter.migrateLegacyKey(null))
+    }
+
+    @Test
+    fun `v1_3 기존 감시 목록은 하나도 지우지 않고 메일 두 개만 추가한다`() {
+        // v1.1 기본값 → 그대로 + 메일 두 개
+        assertEquals(
+            "kakao,sms,naver_calendar,naver,naver_mail,gmail",
+            AppSourceFilter.mergeMailSources("kakao,sms,naver_calendar,naver")
+        )
+        // 사용자가 직접 고친 커스텀 조합(순서까지) → 그대로 + 메일 두 개
+        assertEquals(
+            "sms,kakao,naver,naver_mail,gmail",
+            AppSourceFilter.mergeMailSources("sms,kakao,naver")
+        )
+        assertEquals("kakao,sms,naver_mail,gmail", AppSourceFilter.mergeMailSources("kakao,sms"))
+        // 이미 메일 키가 있으면(사용자가 직접 고른 목록) 손대지 않는다
+        assertEquals(
+            "kakao,sms,naver_calendar,naver,naver_mail,gmail",
+            AppSourceFilter.mergeMailSources("kakao,sms,naver_calendar,naver,naver_mail,gmail")
+        )
+        assertEquals("kakao,naver_mail", AppSourceFilter.mergeMailSources("kakao,naver_mail"))
+        assertEquals("gmail", AppSourceFilter.mergeMailSources("gmail"))
+        assertEquals("naver_mail,gmail", AppSourceFilter.mergeMailSources("naver_mail,gmail"))
+        // 전체 앱만 켜 둔 목록과 모두 해제한 빈 목록은 건드리지 않는다
+        assertEquals("all", AppSourceFilter.mergeMailSources("all"))
+        assertEquals("kakao,all", AppSourceFilter.mergeMailSources("kakao,all"))
+        assertEquals("", AppSourceFilter.mergeMailSources(""))
+        // 저장이 아예 없으면 기본값(여섯 소스)
+        assertEquals(
+            "kakao,sms,naver_calendar,naver,naver_mail,gmail",
+            AppSourceFilter.mergeMailSources(null)
+        )
+        // 합친 결과를 읽으면 기존 항목과 메일 두 개가 모두 켜져 있다
+        val merged = AppSourceFilter.parse(AppSourceFilter.mergeMailSources("kakao,sms"))
+        assertTrue(merged.kakao)
+        assertTrue(merged.sms)
+        assertFalse(merged.naver)
+        assertFalse(merged.naverCalendar)
+        assertTrue(merged.naverMail)
+        assertTrue(merged.gmail)
+        assertTrue(merged.allows("com.kakao.talk"))
+        assertTrue(merged.allows("com.nhn.android.mail"))
+        assertTrue(merged.allows("com.google.android.gm"))
+        assertFalse(merged.allows("com.nhn.android.search"))
     }
 
     @Test

@@ -150,13 +150,32 @@ object AppSourceFilter {
     const val LEGACY_V11_KEY: String = "kakao,sms,naver_calendar,naver"
 
     /**
-     * v1.1 에서 저장해 둔 기본 감시 목록을 v1.2 기본값(메일 포함)으로 올린다.
-     * 사용자가 직접 고친 다른 조합과 `전체 앱` 은 그대로 둔다.
+     * v1.3 — 기존에 저장해 둔 감시 목록은 **그대로 보존**하고, 빠져 있는 새 메일 소스(네이버 메일·지메일)만
+     * 뒤에 **추가**한다. (v1.1·v1.2 에서 저장한 목록에는 메일 키 자체가 없을 수 있다.)
+     *
+     *  · null(한 번도 저장 안 함) → 기본값(여섯 소스 켜짐)
+     *  · 기존 토큰(카카오톡·문자·네이버 캘린더·네이버·사용자 커스텀 조합)은 순서까지 그대로 두고 삭제하지 않는다.
+     *  · `전체 앱`(all)만 켜 둔 목록과 빈 목록(사용자가 모두 해제)은 건드리지 않는다.
+     *  · 이미 메일 키가 하나라도 있는 목록은 사용자가 v1.2/v1.3 설정에서 직접 고른 것이므로 손대지 않는다.
      */
-    fun migrateLegacyKey(stored: String?): String? {
-        if (stored == null) return null
-        val tokens = stored.split(",").map { it.trim().lowercase(Locale.ROOT) }.filter { it.isNotEmpty() }.toSet()
-        val legacy = setOf(Source.KAKAO.key, Source.SMS.key, Source.NAVER_CALENDAR.key, Source.NAVER.key)
-        return if (tokens == legacy) DEFAULT_KEY else stored
+    fun mergeMailSources(stored: String?): String {
+        if (stored == null) return DEFAULT_KEY
+        val tokens = stored.split(Regex("[,\\s]+"))
+            .map { it.trim().lowercase(Locale.ROOT) }
+            .filter { it.isNotEmpty() }
+            .distinct()
+        if (tokens.isEmpty()) return stored
+        if (KEY_ALL in tokens) return stored
+        if (Source.NAVER_MAIL.key in tokens || Source.GMAIL.key in tokens) return stored
+        val out = ArrayList<String>(tokens)
+        out.add(Source.NAVER_MAIL.key)
+        out.add(Source.GMAIL.key)
+        return out.joinToString(",")
     }
+
+    /**
+     * v1.1 에서 저장해 둔 기본 감시 목록을 최신 기본값(메일 포함)으로 올린다 — [mergeMailSources] 와 같다.
+     * (예전 이름을 쓰는 곳이 있어 남겨 둔다.)
+     */
+    fun migrateLegacyKey(stored: String?): String? = if (stored == null) null else mergeMailSources(stored)
 }

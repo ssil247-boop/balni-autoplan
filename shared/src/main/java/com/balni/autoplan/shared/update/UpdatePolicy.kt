@@ -8,6 +8,29 @@ object UpdatePolicy {
 
     const val UNKNOWN_VERSION_CODE = -1
 
+    /**
+     * v1.3 — 사용자 지시("자동펌업은 모든앱에 항상설정"): 자동 펌업은 모든 Balni 앱과 같이 **항상 켜짐**.
+     * 저장값·토글과 관계없이 켜진 상태로 동작하며, 설정 펌업 화면에 이 상태를 명확히 보여 준다.
+     */
+    const val AUTO_PUSH_ALWAYS_ON: Boolean = true
+
+    /** `연결 시 안경 자동 펌업` — v1.3 부터 항상 켜짐 */
+    fun glassesAutoPushEnabled(): Boolean = AUTO_PUSH_ALWAYS_ON
+
+    /** 설정 펌업 화면의 자동 펌업 상태 줄 */
+    fun autoPushStatusText(): String =
+        "● 자동 펌업: 항상 켜짐 (모든 Balni 앱 공통) — 연결된 안경에는 받아 둔 최신 앱을 자동 전송하고, 새 펌업 다운로드는 비밀번호를 입력하면 시작합니다."
+
+    /** 자동 펌업 경로에 아직 내려받지 않은 새 안경 앱이 있을 때의 안내 (비밀번호 원문 없음) */
+    fun glassesNeedsPasswordText(versionName: String): String {
+        val v = if (versionName.isBlank()) "" else " v${versionName}"
+        return "새 안경 앱${v} 있음 — 🔄 펌업 (업데이트) → `안경 자동 펌업`에서 비밀번호를 입력하면 내려받아 보냅니다"
+    }
+
+    /** 비밀번호 게이트를 거쳐야만 새 펌업 APK 를 내려받는다는 안내 (UpdateManager 자동 경로 차단 문구) */
+    const val PASSWORD_REQUIRED_MESSAGE: String =
+        "새 펌업 다운로드는 비밀번호를 입력해야 시작합니다"
+
     fun isNewer(remoteVersionCode: Int?, localVersionCode: Int): Boolean =
         remoteVersionCode != null && remoteVersionCode > 0 && remoteVersionCode > localVersionCode
 

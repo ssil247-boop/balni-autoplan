@@ -874,9 +874,143 @@ def build_v12_settings_preview():
     return out
 
 
+# ═══════════════════════════ v1.3 펌업 패널 · 비밀번호 게이트 ═══════════════════════════
+
+V13_AUTO_STATUS = ("● 자동 펌업: 항상 켜짐 (모든 Balni 앱 공통) — 연결된 안경에는 받아 둔 최신 앱을 자동 전송하고, "
+                   "새 펌업 다운로드는 비밀번호를 입력하면 시작합니다.")
+V13_GATE_NOTE = ("v1.3 — 폰·안경 펌업 다운로드를 시작할 때는 4자리 비밀번호를 입력해야 합니다"
+                 "(매번 공란 · 숫자 마스킹 · 자동채우기/저장 없음 · 솔트+SHA-256 해시로만 검증). "
+                 "틀리면 내려받지 않고, 자동 펌업은 이미 받아 둔 APK 만 자동 전송합니다.")
+
+
+def _draw_v13_update_panel():
+    """SettingsActivity PANEL_UPDATE — 🔄 펌업 (업데이트) 화면."""
+    W = 1080
+    pad = 36
+    img = Image.new("RGB", (W, 3000), BG)
+    d = ImageDraw.Draw(img)
+
+    d.rectangle([0, 0, W, 64], fill=SURFACE)
+    d.text((36, 18), "9:41", font=font(28), fill=TEXT)
+    d.text((W - 190, 18), "Wi-Fi  5G  ▮", font=font(26), fill=TEXT)
+
+    hy = 82
+    bb = 104
+    rounded(d, [pad, hy, pad + bb, hy + bb], radius=24, fill=SURFACE, outline=DIVIDER, width=2)
+    _arrow_back(d, pad + bb / 2, hy + bb / 2, 40, TEXT)
+    em = _emoji_img("🔄", 54)
+    tx = pad + bb + 26
+    if em is not None:
+        img.paste(em, (int(tx), int(hy + bb / 2 - 27)), em)
+    d.text((tx + 66, hy + 20), "펌업 (업데이트)", font=font(48), fill=TEXT)
+
+    y = hy + bb + 26
+    cx = pad + 34
+    cw = W - 2 * (pad + 34)
+
+    note1 = wrap_to_width(d, V13_GATE_NOTE, font(sp(12)), cw)
+    note2 = wrap_to_width(d, "릴리스의 sha256.txt 와 내려받은 APK 해시가 같을 때만 설치합니다. "
+                                "새 버전이 있으면 메인 화면 맨 위 배너로도 알려 줍니다.", font(sp(12)), cw)
+    auto_lines = wrap_to_width(d, V13_AUTO_STATUS, font(sp(13)), cw)
+    total_h = (34 + 46 + 14 + 40 + 16 + 92 + 12 + 92 + 16 + len(auto_lines) * 42 + 16 + 40 + 12
+               + len(note1) * 38 + 8 + len(note2) * 38 + 34)
+    rounded(d, [pad, y, W - pad, y + total_h], radius=28, fill=SURFACE, outline=DIVIDER)
+    cy = y + 34
+    draw_bold(d, (cx, cy), "앱 정보 · 업데이트", font(46), TEXT)
+    cy += 46 + 14
+    d.text((cx, cy), "최신 버전 사용 중 (v1.3)", font=font(sp(14)), fill=TEXT)
+    cy += 40 + 16
+    _v12_fill_btn(d, cx, cy, cw, 92, "업데이트 확인 · 자동 펌업", PRIMARY, size=34, radius=22)
+    cy += 92 + 12
+    _v12_outline_btn(d, cx, cy, cw, 92, "안경 자동 펌업", size=34, radius=22)
+    cy += 92 + 16
+    for ln in auto_lines:
+        draw_bold(d, (cx, cy), ln, font(sp(13)), PRIMARY_DARK)
+        cy += 42
+    cy += 16
+    d.text((cx, cy), "v1.3 (versionCode 4) · 개인 개발·테스트용 빌드", font=font(sp(12)), fill=DIM)
+    cy += 40 + 12
+    for ln in note1:
+        d.text((cx, cy), ln, font=font(sp(12)), fill=DIM)
+        cy += 38
+    cy += 8
+    for ln in note2:
+        d.text((cx, cy), ln, font=font(sp(12)), fill=DIM)
+        cy += 38
+
+    img = img.crop((0, 0, W, int(y + total_h + 24)))
+    return img
+
+
+def _draw_v13_password_dialog_over(panel_img):
+    """위 펌업 화면 위에 펌업 비밀번호 다이얼로그를 띄운 합성 화면."""
+    from PIL import ImageFilter
+
+    W, H = panel_img.size
+    img = panel_img.convert("RGBA")
+    dim = Image.new("RGBA", img.size, (0, 0, 0, 140))
+    img = Image.alpha_composite(img, dim)
+
+    dw = 860
+    dh = 600
+    left = (W - dw) // 2
+    top = 470
+    shadow = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    sd = ImageDraw.Draw(shadow)
+    sd.rounded_rectangle([left, top + 14, left + dw, top + dh + 14], radius=36, fill=(0, 0, 0, 90))
+    shadow = shadow.filter(ImageFilter.GaussianBlur(18))
+    img = Image.alpha_composite(img, shadow)
+
+    d = ImageDraw.Draw(img)
+    rounded(d, [left, top, left + dw, top + dh], radius=36, fill=SURFACE)
+    draw_bold(d, (left + 44, top + 38), "펌업 비밀번호", font(42), TEXT)
+    d.text((left + 44, top + 120), "펌업 다운로드를 시작하려면 4자리 비밀번호를 입력하세요.", font=font(28), fill=TEXT)
+    # 입력란 — 4자리 숫자 마스킹(numberPassword), 매번 공란에서 시작
+    fld = [left + 44, top + 190, left + dw - 44, top + 300]
+    rounded(d, fld, radius=14, outline=PRIMARY, width=3)
+    d.text((left + 68, top + 228), "비밀번호 입력", font=font(30), fill=DIM)
+    # 마스킹 예: 입력 중인 4자리 자리 표시
+    d.text((fld[2] - 28, top + 220), "● ● ● ●", font=font(30), fill=TEXT, anchor="ra")
+    # 버튼
+    d.line([left, top + dh - 120, left + dw, top + dh - 120], fill=DIVIDER, width=2)
+    d.text((left + dw - 330, top + dh - 82), "취소", font=font(34), fill=DIM)
+    draw_bold(d, (left + dw - 130, top + dh - 82), "확인", font(34), PRIMARY)
+    return img.convert("RGB")
+
+
+def build_v13_update_preview():
+    panel = _draw_v13_update_panel()
+    dialog = _draw_v13_password_dialog_over(panel)
+    pad, caption_h, gap = 36, 104, 36
+    W = pad * 2 + panel.width + gap + dialog.width
+    top = pad + caption_h
+    H = top + max(panel.height, dialog.height) + pad + 58
+    img = Image.new("RGB", (W, H), "#101214")
+    d = ImageDraw.Draw(img)
+    d.text((pad, 20), "Balni 오토플랜 v1.3 — 펌업 (업데이트) · 자동 펌업 항상 켜짐 · 펌업 다운로드 비밀번호 게이트", font=font(30), fill="#FFFFFF")
+    d.text((pad, 64),
+           "왼쪽: 펌업 화면(자동 펌업 항상 켜짐 상태 표시)  ·  "
+           "오른쪽: 폰 업데이트·안경 펌업 다운로드 전 4자리 비밀번호 입력 다이얼로그(매번 공란 · 숫자 마스킹 · 자동채우기 없음)",
+           font=font(22), fill="#9AA3AE")
+    img.paste(panel, (pad, top))
+    rx = pad + panel.width + gap
+    img.paste(dialog, (rx, top))
+    d.rectangle([pad - 2, top - 2, pad + panel.width + 1, top + panel.height + 1], outline="#2A2F35")
+    d.rectangle([rx - 2, top - 2, rx + dialog.width + 1, top + dialog.height + 1], outline="#2A2F35")
+    d.text((pad, H - 44),
+           "설정 크래시 수정: 톱니(설정) 드롭다운 → SettingsActivity 열림 · 감시 목록 기존 항목 보존 + 메일 두 개 추가 · 비번은 솔트+SHA-256 해시로만 검증",
+           font=font(22), fill="#9AA3AE")
+    out = os.path.join(OUT, "preview_phone_v1_3_update.png")
+    img.save(out)
+    os.makedirs(V12_OUT_REPO, exist_ok=True)
+    img.save(os.path.join(V12_OUT_REPO, "preview_phone_v1_3_update.png"))
+    return out
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     print(build_phone_preview())
     print(build_glasses_preview())
     print(build_v12_main_preview())
     print(build_v12_settings_preview())
+    print(build_v13_update_preview())

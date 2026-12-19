@@ -3,6 +3,7 @@ package com.balni.autoplan.phone
 import android.content.Context
 import android.content.SharedPreferences
 import com.balni.autoplan.shared.filter.AppSourceFilter
+import com.balni.autoplan.shared.update.UpdatePolicy
 
 /** 이 휴대폰의 `SharedPreferences` 에만 저장하는 설정·상태. API 키는 여기 밖으로 나가지 않는다. */
 class Prefs(context: Context) {
@@ -14,11 +15,20 @@ class Prefs(context: Context) {
         /** 자동 감시(알림 수집) 기본값 — 켜짐 */
         const val DEFAULT_AUTO_MONITOR_ENABLED: Boolean = MonitorPolicy.DEFAULT_ENABLED
 
-        /** 연결 시 안경 자동 펌업 기본값 — 켜짐 */
-        const val DEFAULT_AUTO_PUSH_GLASSES: Boolean = true
+        /** 연결 시 안경 자동 펌업 기본값 — v1.3 부터 항상 켜짐 (모든 Balni 앱 공통) */
+        const val DEFAULT_AUTO_PUSH_GLASSES: Boolean = UpdatePolicy.AUTO_PUSH_ALWAYS_ON
 
         /** 후원 링크 기본값 — 카카오페이 송금 링크 */
         const val DEFAULT_DONATE_LINK: String = DonationPolicy.DEFAULT_LINK
+
+        /** 감시 목록 저장 키 — `kakao,sms,naver_calendar,naver,naver_mail,gmail` 형식 */
+        const val KEY_WATCHED_APPS = "watched_apps"
+
+        /**
+         * v1.3 — 감시 목록에 메일 소스(네이버 메일 · 지메일)를 "추가"한 뒤 한 번만 표시하는 깃발.
+         * 이 깃발이 켜진 뒤에는 사용자가 v1.3 설정에서 메일을 꺼도 다시 켜지 않는다.
+         */
+        const val KEY_WATCH_MAIL_MERGED = "watched_apps_mail_merged"
     }
 
     private val sp: SharedPreferences =
@@ -37,13 +47,23 @@ class Prefs(context: Context) {
     /** 감시할 앱 선택 — `kakao,sms,naver_calendar,naver,naver_mail,gmail` (기본: 여섯 소스 · 메일 포함) */
     var watchedApps: String
         get() {
-            val stored = sp.getString("watched_apps", null) ?: return AppSourceFilter.DEFAULT_KEY
-            // v1.1 기본 목록을 저장해 둔 경우 v1.2 기본값(메일 추가)으로 올린다
-            val migrated = AppSourceFilter.migrateLegacyKey(stored) ?: stored
-            if (migrated != stored) sp.edit().putString("watched_apps", migrated).apply()
-            return migrated
+            val stored = sp.getString(KEY_WATCHED_APPS, null) ?: return AppSourceFilter.DEFAULT_KEY
+            // v1.3 — 기존에 저장해 둔 항목은 그대로 보존하고, 빠져 있는 메일 두 개만 뒤에 추가한다(1회만).
+            if (sp.getBoolean(KEY_WATCH_MAIL_MERGED, false)) return stored
+            val merged = AppSourceFilter.mergeMailSources(stored)
+            sp.edit()
+                .putString(KEY_WATCHED_APPS, merged)
+                .putBoolean(KEY_WATCH_MAIL_MERGED, true)
+                .apply()
+            return merged
         }
-        set(value) { sp.edit().putString("watched_apps", value).apply() }
+        set(value) {
+            // 사용자가 설정 화면에서 직접 저장한 목록은 다시 합치지 않는다
+            sp.edit()
+                .putString(KEY_WATCHED_APPS, value)
+                .putBoolean(KEY_WATCH_MAIL_MERGED, true)
+                .apply()
+        }
 
     /** 포함 키워드 입력란 원문 — 비어 있으면 날짜+시간이 있는 모든 메시지가 대상 */
     var includeKeywords: String
@@ -74,9 +94,13 @@ class Prefs(context: Context) {
         get() = sp.getString("gemini_api_key", "") ?: ""
         set(value) { sp.edit().putString("gemini_api_key", value).apply() }
 
+    /**
+     * 연결 시 안경 자동 펌업 — v1.3 부터 **항상 켜짐**(사용자 지시: "자동펌업은 모든앱에 항상설정").
+     * 예전에 저장해 둔 OFF 값이 있어도 동작은 항상 켜진 상태로 본다.
+     */
     var autoPushGlasses: Boolean
-        get() = sp.getBoolean("auto_push_glasses", DEFAULT_AUTO_PUSH_GLASSES)
-        set(value) { sp.edit().putBoolean("auto_push_glasses", value).apply() }
+        get() = UpdatePolicy.glassesAutoPushEnabled()
+        set(value) { sp.edit().putBoolean("auto_push_glasses", UpdatePolicy.AUTO_PUSH_ALWAYS_ON).apply() }
 
     /** 후원 링크 — 저장된 값이 없거나 잘못되면 기본 카카오페이 송금 링크 */
     var donateLink: String

@@ -23,6 +23,11 @@
     <!-- 폰 앱 자체 업데이트 설치 -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <!-- v1.3: Android 11+ 패키지 가시성 — [캘린더 열기] 가 네이버 캘린더 앱(com.nhn.android.calendar) 설치를 확인할 수 있게 -->
+    <queries>
+        <package android:name="com.nhn.android.calendar" />
+    </queries>
+
     <application
         android:name=".AutoPlanApplication"
         android:allowBackup="false"
@@ -48,6 +53,15 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+
+        <!-- v1.3: ⚙ 드롭다운에서 여는 설정 화면.
+             v1.2 에서 이 등록이 빠져 startActivity → ActivityNotFoundException 으로 앱이 즉시 종료되던 원인이었다. -->
+        <activity
+            android:name=".SettingsActivity"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:parentActivityName=".MainActivity"
+            android:windowSoftInputMode="adjustResize" />
 
         <!-- 카카오톡·삼성/구글 메시지 등 알림 수집 -->
         <service

@@ -29,6 +29,27 @@ object UiPolicy {
         MenuRow(PANEL_SUPPORT, "☕", "후원하기")
     )
 
+    /** 📋 감시 목록 화면 체크박스 한 줄 — 기존 v1.1 4개 + v1.2 메일 2개 (v1.3 에서 그대로 보존) */
+    data class WatchItem(val source: AppSourceFilter.Source, val label: String)
+
+    val WATCH_ITEMS: List<WatchItem> = listOf(
+        WatchItem(AppSourceFilter.Source.KAKAO, "카카오톡"),
+        WatchItem(AppSourceFilter.Source.SMS, "문자 (삼성 메시지 · 구글 메시지)"),
+        WatchItem(AppSourceFilter.Source.NAVER_CALENDAR, "네이버 캘린더"),
+        WatchItem(AppSourceFilter.Source.NAVER, "네이버"),
+        WatchItem(AppSourceFilter.Source.NAVER_MAIL, "네이버 메일 (com.nhn.android.mail)"),
+        WatchItem(AppSourceFilter.Source.GMAIL, "지메일 (Gmail · com.google.android.gm)")
+    )
+
+    fun watchItem(source: AppSourceFilter.Source): WatchItem =
+        WATCH_ITEMS.first { it.source == source }
+
+    /** 체크박스 한 줄의 표시 상태 — 화면에 보이는 순서 그대로 */
+    data class WatchCheck(val source: AppSourceFilter.Source, val label: String, val checked: Boolean)
+
+    fun watchChecklist(selection: AppSourceFilter.Selection): List<WatchCheck> =
+        WATCH_ITEMS.map { WatchCheck(it.source, it.label, selection.isOn(it.source)) }
+
     fun menuRow(panel: String): MenuRow? = MENU.firstOrNull { it.panel == panel }
 
     fun panelTitle(panel: String): String = menuRow(panel)?.label ?: "설정"

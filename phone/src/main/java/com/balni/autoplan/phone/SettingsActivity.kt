@@ -46,14 +46,19 @@ import com.balni.autoplan.shared.update.UpdatePolicy
 import java.util.Locale
 
 /**
- * v1.2 — 메인 우측 상단 ⚙ 드롭다운 팝업(popup_settings_menu.xml)에서 고른 설정 화면 하나만 여는 창.
+ * v1.3 — 메인 우측 상단 ⚙ 드롭다운 팝업(popup_settings_menu.xml)에서 고른 설정 화면 하나만 여는 창.
  * (부동산 급매 v1.17 · 내비 v4.4 와 같은 공식)
  *
  *   · PANEL_WATCH   : 📋 감시 목록 (앱·메일) — 카카오톡 · 문자 · 네이버 캘린더 · 네이버 · 네이버 메일 · 지메일 · 전체 앱
+ *                     (v1.3 — 기존 저장 항목은 보존하고 메일만 추가, 6개 모두 표시)
  *   · PANEL_DETAIL  : ⚙️ 권한 · 세부 설정 — 캘린더/알림 권한 · 안경 연결 · 키워드 알림 · 대상 캘린더 · 등록 방식 ·
  *                     직접 입력/공유 테스트 · Gemini 무료 키 · 자가 크래시 기록
- *   · PANEL_UPDATE  : 🔄 펌업 (업데이트) — 현재 버전 · 최신 확인 · 폰 업데이트 · 안경 자동 펌업 · sha256 안내
+ *   · PANEL_UPDATE  : 🔄 펌업 (업데이트) — 현재 버전 · 최신 확인 · 폰 업데이트 · 안경 자동 펌업 ·
+ *                     v1.3 자동 펌업 항상 켜짐 상태 표시 · 다운로드 전 비밀번호 게이트(UpdatePasswordGate)
  *   · PANEL_SUPPORT : ☕ 후원하기 — 카카오페이 후원 + 후원 링크 변경
+ *
+ * ※ v1.2 에서는 이 Activity 가 AndroidManifest.xml 에 등록되지 않아 열자마자 ActivityNotFoundException 으로
+ *   앱이 종료됐다. v1.3 에서 매니페스트에 등록해 고쳤다.
  */
 class SettingsActivity : AppCompatActivity() {
 
@@ -141,7 +146,7 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var tvUpdateStatus: TextView
     private lateinit var btnCheckUpdate: Button
     private lateinit var btnPushGlasses: Button
-    private lateinit var checkAutoPush: CheckBox
+    private lateinit var tvAutoPushStatus: TextView
     private lateinit var tvVersion: TextView
     private var lastRemote: ReleaseInfo? = null
 
@@ -395,17 +400,19 @@ class SettingsActivity : AppCompatActivity() {
     private fun buildWatchPanel() {
         val card = newCard()
         card.addView(sectionTitle("감시 목록 (앱 · 메일)"))
-        cbKakao = appCheckBox("카카오톡")
-        cbSms = appCheckBox("문자 (삼성 메시지 · 구글 메시지)")
-        cbNaverCal = appCheckBox("네이버 캘린더")
-        cbNaver = appCheckBox("네이버")
-        cbNaverMail = appCheckBox("네이버 메일 (com.nhn.android.mail)")
-        cbGmail = appCheckBox("지메일 (Gmail · com.google.android.gm)")
+        // v1.3 — 라벨은 UiPolicy.WATCH_ITEMS(계약 테스트 대상)에서 가져온다
+        cbKakao = appCheckBox(UiPolicy.watchItem(AppSourceFilter.Source.KAKAO).label)
+        cbSms = appCheckBox(UiPolicy.watchItem(AppSourceFilter.Source.SMS).label)
+        cbNaverCal = appCheckBox(UiPolicy.watchItem(AppSourceFilter.Source.NAVER_CALENDAR).label)
+        cbNaver = appCheckBox(UiPolicy.watchItem(AppSourceFilter.Source.NAVER).label)
+        cbNaverMail = appCheckBox(UiPolicy.watchItem(AppSourceFilter.Source.NAVER_MAIL).label)
+        cbGmail = appCheckBox(UiPolicy.watchItem(AppSourceFilter.Source.GMAIL).label)
         cbAllApps = appCheckBox("전체 앱 (모든 앱 알림)")
         for (cb in listOf(cbKakao, cbSms, cbNaverCal, cbNaver, cbNaverMail, cbGmail, cbAllApps)) card.addView(cb)
         tvAppsNote = note("")
         card.addView(tvAppsNote)
         card.addView(note("체크한 앱의 알림만 읽습니다. `전체 앱`을 켜면 모든 앱 알림에서 키워드·일정을 찾습니다. 기본값: 카카오톡 · 문자 · 네이버 캘린더 · 네이버 · 네이버 메일 · 지메일."))
+        card.addView(note("v1.3 — v1.1·v1.2에서 저장해 둔 감시 항목(카카오톡·문자·네이버 캘린더·네이버 등)과 직접 바꾼 선택은 그대로 보존되고, 새 메일 두 개(네이버 메일 · 지메일)만 목록 뒤에 추가되었습니다."))
         card.addView(note("메일 알림은 제목·본문에서 날짜·시간·장소와 예약/마감 키워드를 찾습니다. 광고·프로모션(쿠폰·할인·특가·수신거부 …)·요약·인증·보안 알림은 건너뛰고, 같은 메일 알림이 10분 안에 다시 오면 한 번만 처리합니다."))
         btnSaveApps = newButton("설정 저장", primary = true)
         card.addView(row(btnSaveApps))
@@ -633,18 +640,16 @@ class SettingsActivity : AppCompatActivity() {
         updateCard.addView(row(btnCheckUpdate))
         btnPushGlasses = newButton("안경 자동 펌업", primary = false)
         updateCard.addView(row(btnPushGlasses))
-        checkAutoPush = CheckBox(this).apply {
-            text = "연결 시 안경 자동 펌업"
-            textSize = 14f
-            setTextColor(col(R.color.text))
+        // v1.3 — 자동 펌업은 항상 켜짐(사용자 지시: 모든 앱에 항상 설정)이라 토글 대신 상태를 명확히 보여 준다
+        tvAutoPushStatus = textView(UpdatePolicy.autoPushStatusText(), 13f, R.color.primary_dark, bold = true).apply {
+            addTopMargin(this, 10, 0)
         }
-        updateCard.addView(checkAutoPush, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { topMargin = dp(8) })
+        updateCard.addView(tvAutoPushStatus)
         tvVersion = textView("v${BuildConfig.VERSION_NAME} (versionCode ${BuildConfig.VERSION_CODE}) · 개인 개발·테스트용 빌드", 12f, R.color.dim).apply {
             addTopMargin(this, 12, 0)
         }
         updateCard.addView(tvVersion)
+        updateCard.addView(note("v1.3 — 폰·안경 펌업 다운로드를 시작할 때는 4자리 비밀번호를 입력해야 합니다(매번 공란 · 숫자 마스킹 · 자동채우기/저장 없음 · 솔트+SHA-256 해시로만 검증). 틀리면 내려받지 않고, 자동 펌업은 이미 받아 둔 APK 만 자동 전송합니다."))
         updateCard.addView(note("릴리스의 sha256.txt 와 내려받은 APK 해시가 같을 때만 설치합니다. 새 버전이 있으면 메인 화면 맨 위 배너로도 알려 줍니다."))
         panelUpdate.addView(updateCard)
     }
@@ -680,7 +685,7 @@ class SettingsActivity : AppCompatActivity() {
         suppressDirty = false
         switchKeywordAlert.isChecked = prefs.keywordAlertOn
         switchAuto.isChecked = prefs.autoRegister
-        checkAutoPush.isChecked = prefs.autoPushGlasses
+        tvAutoPushStatus.text = UpdatePolicy.autoPushStatusText()
         tvModeNote.text = modeNoteText(prefs.autoRegister)
         tvKeywordNote.text = keywordNoteText(prefs.keywordAlertOn)
         pendingCalendar = null
@@ -744,9 +749,6 @@ class SettingsActivity : AppCompatActivity() {
             prefs.autoRegister = checked
             AutoPlanRuntime.reloadConfig()
             tvModeNote.text = modeNoteText(checked)
-        }
-        checkAutoPush.setOnCheckedChangeListener { _, checked ->
-            prefs.autoPushGlasses = checked
         }
 
         spinnerCalendar.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
@@ -813,8 +815,7 @@ class SettingsActivity : AppCompatActivity() {
             if (!AutoPlanRuntime.isLinkOn()) {
                 Toast.makeText(this, "먼저 ⚙️ 권한 · 세부 설정의 `안경 연결`을 켜세요", Toast.LENGTH_SHORT).show()
             } else {
-                AutoPlanRuntime.pushGlassesNow()
-                Toast.makeText(this, "안경 앱을 보냅니다 — 진행률은 메인 상태줄에 표시됩니다", Toast.LENGTH_LONG).show()
+                promptGlassesPush()
             }
         }
 
@@ -918,7 +919,7 @@ class SettingsActivity : AppCompatActivity() {
 
         switchAuto.isChecked = prefs.autoRegister
         tvModeNote.text = modeNoteText(prefs.autoRegister)
-        checkAutoPush.isChecked = prefs.autoPushGlasses
+        tvAutoPushStatus.text = UpdatePolicy.autoPushStatusText()
         switchKeywordAlert.isChecked = prefs.keywordAlertOn
         tvKeywordNote.text = keywordNoteText(prefs.keywordAlertOn)
         updateAppsUi(currentSelection())
@@ -1107,17 +1108,32 @@ class SettingsActivity : AppCompatActivity() {
             .setTitle("업데이트 확인")
             .setMessage(message)
             .setPositiveButton(if (phoneNewer) "폰 업데이트" else "폰 최신") { _, _ ->
-                if (phoneNewer) runPhoneUpdate(remote)
+                if (phoneNewer) promptPhoneUpdate(remote)
             }
             .setNeutralButton("안경 펌업") { _, _ ->
                 if (!AutoPlanRuntime.isLinkOn()) {
                     Toast.makeText(this, "먼저 ⚙️ 권한 · 세부 설정의 `안경 연결`을 켜세요", Toast.LENGTH_SHORT).show()
                 } else {
-                    AutoPlanRuntime.pushGlassesNow()
+                    promptGlassesPush()
                 }
             }
             .setNegativeButton("닫기", null)
             .show()
+    }
+
+    // ── v1.3: 펌업 다운로드 비밀번호 게이트 ──────────────────────────
+
+    /** 폰 업데이트 다운로드 전 — 비밀번호를 맞게 입력해야 [runPhoneUpdate] 를 시작한다 */
+    private fun promptPhoneUpdate(remote: ReleaseInfo) {
+        UpdatePasswordGate.prompt(this) { runPhoneUpdate(remote) }
+    }
+
+    /** 안경 펌업(새 안경 APK 내려받아 전송) 전 — 비밀번호를 맞게 입력해야 시작한다 */
+    private fun promptGlassesPush() {
+        UpdatePasswordGate.prompt(this) {
+            AutoPlanRuntime.pushGlassesNow()
+            Toast.makeText(this, "안경 앱을 보냅니다 — 진행률은 메인 상태줄에 표시됩니다", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun mbText(bytes: Long): String =

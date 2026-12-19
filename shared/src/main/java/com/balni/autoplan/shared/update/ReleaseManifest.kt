@@ -76,6 +76,10 @@ data class ReleaseInfo(
         /** v1.2 릴리스 자산 이름 (문서·검증용) — 심플 메인 · ⚙ 드롭다운 · 메일 감시 */
         const val PHONE_ASSET_V1_2 = "BalniAutoPlan-Phone-v1.2.apk"
         const val GLASSES_ASSET_V1_2 = "BalniAutoPlan-Glasses-v1.2.apk"
+
+        /** v1.3 릴리스 자산 이름 (문서·검증용) — 설정 크래시 수정 · 감시목록 보존 · 자동 펌업 상시 ON · 펌업 비밀번호 게이트 */
+        const val PHONE_ASSET_V1_3 = "BalniAutoPlan-Phone-v1.3.apk"
+        const val GLASSES_ASSET_V1_3 = "BalniAutoPlan-Glasses-v1.3.apk"
     }
 }
 

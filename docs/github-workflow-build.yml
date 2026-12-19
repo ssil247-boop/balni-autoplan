@@ -34,8 +34,8 @@ jobs:
         run: |
           ./gradlew --no-daemon :phone:assembleRelease :glasses:assembleRelease
           mkdir -p out
-          cp phone/build/outputs/apk/release/phone-release.apk out/BalniAutoPlan-Phone-v1.2.apk
-          cp glasses/build/outputs/apk/release/glasses-release.apk out/BalniAutoPlan-Glasses-v1.2.apk
+          cp phone/build/outputs/apk/release/phone-release.apk out/BalniAutoPlan-Phone-v1.3.apk
+          cp glasses/build/outputs/apk/release/glasses-release.apk out/BalniAutoPlan-Glasses-v1.3.apk
           sha256sum out/*.apk > out/sha256.txt
 
       - name: Upload artifacts
@@ -46,5 +46,5 @@ jobs:
 
 # 이 워크플로는 공개 빌드용이며 release 서명은 Gradle 의 debug 키 설정을 따른다.
 # 릴리스 노트에는 앱이 읽는 두 줄을 넣는다:
-#   VERSION_CODE=3
-#   VERSION_NAME=1.2
+#   VERSION_CODE=4
+#   VERSION_NAME=1.3

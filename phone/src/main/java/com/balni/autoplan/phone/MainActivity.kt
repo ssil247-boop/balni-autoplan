@@ -1,5 +1,6 @@
 package com.balni.autoplan.phone
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
@@ -32,16 +33,17 @@ import com.balni.autoplan.shared.update.UpdatePolicy
 import java.util.Locale
 
 /**
- * Balni 오토플랜 v1.2 — **심플 메인 + ⚙ 둥근 드롭다운 팝업** (부동산 급매 v1.17 · 내비 v4.4 와 같은 공식).
+ * Balni 오토플랜 v1.3 — **심플 메인 + ⚙ 둥근 드롭다운 팝업** (부동산 급매 v1.17 · 내비 v4.4 와 같은 공식).
  *
  *   ① 헤더: `Balni 오토플랜` + 한 줄 상태(`● 감시 중 · 앱 6개 · 메일 포함`) + 우측 상단 ⚙ 버튼
  *   ② 감시 카드: 현재 상태 ·  `[자동 감시 중지/시작]` 버튼 · 감시 요약 1줄(`앱 6개 · 메일 포함`) · 마지막 처리 상태
  *   ③ 감지된 일정: 확인 대기 후보(`[등록]`/`[무시]`) + 등록 내역(`[실행취소]`/`[캘린더 열기]`)만 깔끔하게
  *
  * ⚙ 를 누르면 그 바로 아래에 둥근 흰색 드롭다운 팝업 4줄이 뜬다 — 각 줄을 누르면 [SettingsActivity] 패널이 열린다.
+ * (v1.3 — SettingsActivity 를 AndroidManifest.xml 에 등록하고, 만약 못 열어도 앱이 죽지 않게 예외를 잡는다.)
  *   · 📋 감시 목록 (앱·메일)   → PANEL_WATCH   (카톡·문자·네이버 캘린더·네이버·네이버 메일·지메일·전체 앱)
  *   · ⚙️ 권한 · 세부 설정      → PANEL_DETAIL  (권한·안경 연결·키워드·대상 캘린더·등록 방식·직접 입력·Gemini·크래시 기록)
- *   · 🔄 펌업 (업데이트)       → PANEL_UPDATE
+ *   · 🔄 펌업 (업데이트)       → PANEL_UPDATE  (자동 펌업 항상 켜짐 · 비밀번호 게이트)
  *   · ☕ 후원하기              → PANEL_SUPPORT
  */
 class MainActivity : AppCompatActivity() {
@@ -249,7 +251,7 @@ class MainActivity : AppCompatActivity() {
             visibility = View.GONE
             setOnClickListener {
                 val remote = bannerRemote ?: return@setOnClickListener
-                runPhoneUpdate(remote)
+                promptPhoneUpdate(remote)
             }
         }
         tvBannerUpdate = textView("", 14f, R.color.text, bold = true).apply { setTextColor(Color.WHITE) }
@@ -374,7 +376,13 @@ class MainActivity : AppCompatActivity() {
 
     /** ⚙ 드롭다운에서 고른 설정 패널을 연다 */
     private fun openSettingsPanel(panel: String) {
-        startActivity(SettingsActivity.intent(this, panel))
+        try {
+            startActivity(SettingsActivity.intent(this, panel))
+        } catch (e: ActivityNotFoundException) {
+            // v1.3 — 매니페스트 등록 누락 같은 사고가 생겨도 앱 전체가 죽지 않게 잡아 기록한다
+            CrashRecorder.append(this, Thread.currentThread().name, e)
+            Toast.makeText(this, "설정 화면을 열지 못했습니다 (${e.javaClass.simpleName})", Toast.LENGTH_LONG).show()
+        }
     }
 
     // ── 자동 감시 ON/OFF ─────────────────────────────────────────────
@@ -575,17 +583,29 @@ class MainActivity : AppCompatActivity() {
             .setTitle("업데이트 확인")
             .setMessage(message)
             .setPositiveButton(if (phoneNewer) "폰 업데이트" else "폰 최신") { _, _ ->
-                if (phoneNewer) runPhoneUpdate(remote)
+                if (phoneNewer) promptPhoneUpdate(remote)
             }
             .setNeutralButton("안경 펌업") { _, _ ->
                 if (!AutoPlanRuntime.isLinkOn()) {
                     Toast.makeText(this, "먼저 `안경 연결`을 켜세요", Toast.LENGTH_SHORT).show()
                 } else {
-                    AutoPlanRuntime.pushGlassesNow()
+                    promptGlassesPush()
                 }
             }
             .setNegativeButton("닫기", null)
             .show()
+    }
+
+    // ── v1.3: 펌업 다운로드 비밀번호 게이트 ──────────────────────────
+
+    /** 폰 업데이트 다운로드 전 — 비밀번호를 맞게 입력해야 [runPhoneUpdate] 를 시작한다 */
+    private fun promptPhoneUpdate(remote: ReleaseInfo) {
+        UpdatePasswordGate.prompt(this) { runPhoneUpdate(remote) }
+    }
+
+    /** 안경 펌업(새 안경 APK 내려받아 전송) 전 — 비밀번호를 맞게 입력해야 시작한다 */
+    private fun promptGlassesPush() {
+        UpdatePasswordGate.prompt(this) { AutoPlanRuntime.pushGlassesNow() }
     }
 
     private fun mbText(bytes: Long): String =

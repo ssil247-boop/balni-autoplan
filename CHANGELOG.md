@@ -1,5 +1,22 @@
 # 변경 이력
 
+## v1.3 (versionCode 4) — 2026-12-19
+
+설정 메뉴 클릭 시 즉시 종료되던 크래시 수정 · 감시목록 기존 항목 보존 + 메일만 추가 · 앱 전반 점검 · 자동 펌업 항상 켜짐 · 펌업 다운로드 비밀번호 게이트.
+
+### 수정
+- **설정 크래시 근본 원인**: v1.2 의 `SettingsActivity` 가 `phone/src/main/AndroidManifest.xml` 에 등록되지 않아 ⚙ 드롭다운 4줄 중 어느 것을 눌러도 `ActivityNotFoundException` 으로 앱이 즉시 종료되던 문제. 매니페스트에 `<activity android:name=".SettingsActivity" android:exported="false" android:parentActivityName=".MainActivity" android:windowSoftInputMode="adjustResize" />` 등록 + `MainActivity.openSettingsPanel` 에 `ActivityNotFoundException` 방어(크래시 기록 + 토스트). 회귀 방지 매니페스트/패널 계약 테스트 추가.
+- **Android 11+ 패키지 가시성**: `<queries><package android:name="com.nhn.android.calendar" /></queries>` 추가 — `[캘린더 열기]` 가 네이버 캘린더 앱 설치를 확인하지 못하던 문제 수정.
+- **앱 전반 꼬임 전수 점검** — 매니페스트 등록 4종(Activity 2 · 알림 리스너 서비스 · 전경 서비스 · FileProvider) · `MainActivity` · `SettingsActivity`(4 패널 · `EdgeInsetPolicy` · `PopupWindow`) · `AutoPlanNotificationListenerService` · `GlassesLinkService` · `GlassesLink` · `AutoPlanRuntime` · `UpdateManager` · `CrashRecorder` 의 예외·누수·lateinit·리소스 참조 확인.
+
+### 추가·개선
+- **감시 목록 보존**: `AppSourceFilter.mergeMailSources` — 기존에 저장된 감시 항목(카카오톡·문자·네이버 캘린더·네이버, 사용자 커스텀 조합·순서까지)은 하나도 지우지 않고, 빠진 네이버 메일·지메일만 뒤에 추가. `Prefs` 의 `watched_apps_mail_merged` 1회성 깃발로 이후 사용자가 메일을 꺼 저장하면 다시 켜지 않음. 감시 목록 7줄 라벨/체크 상태를 `UiPolicy.WATCH_ITEMS`·`watchChecklist` 로 계약 고정.
+- **자동 펌업 항상 켜짐**: `UpdatePolicy.AUTO_PUSH_ALWAYS_ON` — 저장값과 관계없이 항상 켜짐. 펌업 화면의 토글을 없애고 `● 자동 펌업: 항상 켜짐 (모든 Balni 앱 공통) …` 상태 줄 표시.
+- **펌업 다운로드 비밀번호 게이트**: `UpdatePasswordPolicy`(솔트 + SHA-256 해시, 4자리 숫자만, 원문 비노출) · `UpdatePasswordGate` 다이얼로그(매번 공란 · `numberPassword` 마스킹 · 자동 채우기/저장 없음 · 힌트 `비밀번호 입력`). `MainActivity`·`SettingsActivity` 각각 폰 업데이트·안경 펌업 다운로드 전에 게이트(2곳). `UpdateManager.downloadBlocking(allowNetworkDownload)` — 자동 안경 펌업은 이미 받아 둔 APK 만 전송, 새 다운로드는 비밀번호 게이트를 거친 수동 경로만.
+- 예상화면 `screenshots/preview_phone_v1_3_update.png` (펌업 화면 + 비밀번호 다이얼로그).
+- 단위·시뮬레이션 테스트 **159개**(shared 116 · phone 38 · glasses 5) 전수 통과 — 신규 `V13FixAndPasswordTest` 17 · `AppSourceFilterTest` 9(병합 보존) · v1.3 버전·자산 상수.
+- 릴리스 자산 `BalniAutoPlan-Phone-v1.3.apk`, `BalniAutoPlan-Glasses-v1.3.apk`, `sha256.txt` (`apk-latest` 릴리스의 v1.2 자산은 v1.3 로 교체). 폰·안경 모두 versionCode 4 · versionName 1.3.
+
 ## v1.2 (versionCode 3) — 2026-12-19
 
 심플 메인 + ⚙ 둥근 드롭다운 팝업(부동산 급매 v1.17 · 내비 v4.4 와 같은 공식), 감시목록에 메일(네이버 메일 · 지메일) 추가, 공통 안전장치.

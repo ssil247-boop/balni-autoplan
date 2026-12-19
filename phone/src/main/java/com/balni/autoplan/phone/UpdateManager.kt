@@ -13,6 +13,7 @@ import com.balni.autoplan.shared.update.ApkTransfer
 import com.balni.autoplan.shared.update.ReleaseAsset
 import com.balni.autoplan.shared.update.ReleaseInfo
 import com.balni.autoplan.shared.update.ReleaseManifest
+import com.balni.autoplan.shared.update.UpdatePolicy
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -115,10 +116,12 @@ class UpdateManager(private val context: Context, private val prefs: Prefs) {
         asset: ReleaseAsset,
         versionCode: Int,
         onProgress: ((sentBytes: Long, totalBytes: Long) -> Unit)? = null,
+        /** v1.3: false 면 새 내려받기를 막고 이미 받아 둔 APK 만 돌려준다(자동 펌업 경로용 — 비밀번호 게이트는 수동 경로만). */
+        allowNetworkDownload: Boolean = true,
         done: (Download) -> Unit
     ) {
         Thread {
-            val result = downloadBlocking(asset, versionCode, onProgress)
+            val result = downloadBlocking(asset, versionCode, onProgress, allowNetworkDownload)
             main.post { done(result) }
         }.start()
     }
@@ -126,15 +129,22 @@ class UpdateManager(private val context: Context, private val prefs: Prefs) {
     /**
      * APK 내려받기 — 해시 확인까지 끝나야 성공이다.
      * 이미 같은 버전을 받아 두었으면 네트워크를 쓰지 않고 그 파일을 돌려준다.
+     * v1.3: [allowNetworkDownload] 가 false 면 새 내려받기를 하지 않는다(이미 받아 둔 APK 만 허용).
      */
     fun downloadBlocking(
         asset: ReleaseAsset,
         versionCode: Int,
-        onProgress: ((sentBytes: Long, totalBytes: Long) -> Unit)? = null
+        onProgress: ((sentBytes: Long, totalBytes: Long) -> Unit)? = null,
+        allowNetworkDownload: Boolean = true
     ): Download {
         if (versionCode <= 0) return Download(false, null, "릴리스에 VERSION_CODE 가 없습니다")
         val assetName = asset.name
         if (asset.downloadUrl.isBlank()) return Download(false, null, "$assetName 주소가 없습니다")
+
+        // v1.3: 자동 펌업 경로는 이미 내려받은 APK 만 보낸다 — 새 내려받기는 비밀번호 게이트(수동)만.
+        if (!allowNetworkDownload && cachedApk(assetName, versionCode) == null) {
+            return Download(false, null, UpdatePolicy.PASSWORD_REQUIRED_MESSAGE)
+        }
 
         val release = cachedRelease() ?: fetchReleaseBlocking()
         val shaUrl = release?.sha256Asset?.downloadUrl

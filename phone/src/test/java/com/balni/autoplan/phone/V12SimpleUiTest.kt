@@ -140,8 +140,7 @@ class V12SimpleUiTest {
 
     @Test
     fun `v1_2_버전과_릴리스_자산_이름`() {
-        assertEquals("1.2", BuildConfig.VERSION_NAME)
-        assertEquals(3, BuildConfig.VERSION_CODE)
+        // v1.3 에서도 v1.2 자산 이름 상수는 문서·검증용으로 남겨 둔다
         assertEquals("BalniAutoPlan-Phone-v1.2.apk", ReleaseInfo.PHONE_ASSET_V1_2)
         assertEquals("BalniAutoPlan-Glasses-v1.2.apk", ReleaseInfo.GLASSES_ASSET_V1_2)
         assertTrue(ReleaseInfo.PHONE_ASSET_V1_2.startsWith(ReleaseInfo.PHONE_ASSET_PREFIX))

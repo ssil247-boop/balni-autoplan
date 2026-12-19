@@ -362,7 +362,20 @@ object AutoPlanRuntime {
                     "자동 펌업 판단($reason): 안경=${prefs.glassesVersionCode} 원격=${release.versionCode} " +
                         "이미보냄=${prefs.lastPushedGlassesVersionCode} → $should"
                 )
-                if (should) mainHandler.post { if (!apkPushRunning) startGlassesUpdate(manual = false) }
+                if (should) {
+                    mainHandler.post {
+                        if (apkPushRunning) return@post
+                        val assetName = release.glassesApk?.name
+                        val cached = assetName != null && updater.cachedApk(assetName, release.versionCode) != null
+                        if (cached) {
+                            // v1.3 — 자동 펌업은 이미 내려받아 둔 APK 만 전송한다. 새 다운로드는 비밀번호 게이트(수동)만.
+                            startGlassesUpdate(manual = false)
+                        } else {
+                            prefs.lastStatus = UpdatePolicy.glassesNeedsPasswordText(release.versionName)
+                            notifyChanged()
+                        }
+                    }
+                }
             } finally {
                 autoPushInFlight = false
             }
@@ -406,10 +419,10 @@ object AutoPlanRuntime {
                 } else if (asset == null) {
                     message = "릴리스에 안경 APK 가 없습니다"
                 } else {
-                    val download = updater.downloadBlocking(asset, code) { sent, total ->
+                    val download = updater.downloadBlocking(asset, code, onProgress = { sent, total ->
                         prefs.lastStatus = UpdatePolicy.downloadProgressText(sent, total)
                         notifyChanged()
-                    }
+                    }, allowNetworkDownload = manual)
                     if (!download.ok || download.file == null) {
                         message = download.message
                     } else {
